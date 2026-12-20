@@ -15,7 +15,7 @@
       },
       {
         "name": "pay",
-        "description": "Prepare a private payroll batch",
+        "description": "Send a private payment automatically from your bot wallet",
         "type": 1,
         "options": [
           {
@@ -179,7 +179,7 @@
       },
       {
         "name": "template-use",
-        "description": "Simulate a template at a budget cap",
+        "description": "Send a template batch privately at a budget cap",
         "type": 1,
         "options": [
           {

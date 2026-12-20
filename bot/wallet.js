@@ -52,7 +52,7 @@ function serverSecret(){
 }
 // Unlock active wallet: server secret first; legacy password wallets
 // migrate to the server secret after a correct password is supplied.
-function unlock(store,userId,w,password){
+export function unlockWallet(store,userId,w,password){
  try{return decryptKey(w.enc,serverSecret());}catch{}
  if(password){
   const k=decryptKey(w.enc,password);
@@ -163,7 +163,7 @@ export function handleWalletExport(store,userId,{password,confirm}={}){
  if(!w)return {ok:false,message:'No wallet yet. Tap Generate or Import.'};
  if(confirm!==undefined&&String(confirm).trim().toUpperCase()!=='EXPORT')
   return {ok:false,message:'Type EXPORT to show your key.'};
- const k=unlock(store,userId,w,password);
+ const k=unlockWallet(store,userId,w,password);
  return {ok:true,message:`Your private key (only you see this, save it offline, never share):\n||0x${k.toString(16).padStart(64,'0')}||\nWallet: \`${w.address}\``};
 }
 export function handleWalletDelete(store,userId,{password,confirm}={}){
@@ -171,7 +171,7 @@ export function handleWalletDelete(store,userId,{password,confirm}={}){
  if(!w)return {ok:false,message:'No wallet yet.'};
  if(confirm!==undefined&&String(confirm).trim().toUpperCase()!=='DELETE')
   return {ok:false,message:'Type DELETE to remove this wallet.'};
- try{unlock(store,userId,w,password);}catch{}
+ try{unlockWallet(store,userId,w,password);}catch{}
  store.clearWallet(userId);
  return {ok:true,message:'Wallet deleted from the bot. Funds stay on-chain; only your exported key can reach them now.'};
 }
@@ -199,7 +199,7 @@ export async function handleWalletSend(store,userId,{token,to,amount,password},f
   if(spent+value>parseUnits(settings.dailyLimit,meta.decimals))
    return {ok:false,message:`Daily limit ${settings.dailyLimit} ${symbol} would be exceeded.`};
  }
- const k=unlock(store,userId,w,password);
+ const k=unlockWallet(store,userId,w,password);
  const b=await balances(fetchFn,w.address);
  const have=meta.native?b.bnb:(meta.balance!==undefined?meta.balance:b[symbol.toLowerCase()]||0n);
  const detected=meta.custom?`Detected ${meta.symbol} (${meta.name}), decimals ${meta.decimals}, balance ${formatUnits(have,meta.decimals)}.\n`:'';
@@ -295,7 +295,7 @@ export function handleWalletBackup(store,userId,{password,confirm}={}){
   return {ok:false,message:'Type BACKUP to show backup.'};
  const w=store.getWallet(userId);
  if(!w)return {ok:false,message:'No wallet yet.'};
- unlock(store,userId,w,password);
+ unlockWallet(store,userId,w,password);
  return {ok:true,message:'Encrypted backup (save offline; restore it in this bot):\n```json\n'+
   JSON.stringify({veilpayBackup:1,name:w.name,address:w.address,enc:w.enc})+'\n```'};
 }
@@ -349,7 +349,7 @@ export async function handleWalletSwap(store,userId,{direction,amount,password},
  const dir=String(direction||'').toUpperCase().replace(/\s/g,'');
  if(!['BNB>USDT','USDT>BNB'].includes(dir))
   return {ok:false,message:'Direction must be BNB>USDT or USDT>BNB.'};
- const value=parseUnits(amount),k=unlock(store,userId,w,password);
+ const value=parseUnits(amount),k=unlockWallet(store,userId,w,password);
  const [tokenIn,tokenOut]=dir==='BNB>USDT'?[WBNB,USDT]:[USDT,WBNB];
  const quoteData='0xd06ca61f'+padNum(value)+padNum(64n)+padNum(2n)+padAddr(tokenIn)+padAddr(tokenOut);
  const quote=await rpc(fetchFn,'eth_call',[{to:ROUTER,data:quoteData},'latest']);

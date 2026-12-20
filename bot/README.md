@@ -1,6 +1,6 @@
 # Veilpay Discord Bot
 
-Use Veilpay inside Discord: prepare private payroll batches, save batch
+Use Veilpay inside Discord: send private payments automatically from your bot wallet (Hinkal session, approve, deposit, history all handled in Discord; no app signing step), save batch
 templates, track order status, and get webhook alerts when an order
 completes. Wallet tools are built in: generate/import/export, balance, send,
 batch pay, swap, QR receive, history, gas, whitelist + daily limit,
@@ -32,15 +32,15 @@ All commands live under `/veilpay`:
 |---|---|
 | `menu` | Open the button menu (recommended) |
 | `help` | How to use the bot |
-| `pay token recipient amount agent` | Prepare a one-recipient private payroll batch; token BNB, USDT, USDC, WBNB, or Custom contract |
+| `pay token recipient amount agent` | Send privately + automatically from bot wallet; token BNB, USDT, USDC, WBNB, or Custom contract. Modal also accepts multi-recipient `Name,0x,amount; ...` |
 | `pay-history` | Payment history; tx hashes link to BscScan |
-| `pay-tx number tx` | Attach tx hash: prepared → submitted/completed |
+| `pay-tx number tx` | Legacy: attach tx hash to an old prepared payment (new payments record tx hash automatically) |
 | `track order tx token amount` | Track an order from the web app so status and alerts work |
 | `status order` | Order status by order ID, or deposit status by tx hash (checked on BNB Chain) |
 | `template-save name recipients` | Save a batch template: `Name,0xAddress,percent; Name,0xAddress,percent` |
 | `template-list` | List your templates |
 | `template-show name` | Show a template with CSV export |
-| `template-use name cap token` | Simulate a template at a budget cap |
+| `template-use name cap token` | Send template batch privately + automatically at a budget cap |
 | `template-delete name` | Delete a template |
 | `alerts-set webhook wallet` | Save your Discord webhook, bound to your wallet; sends a connected test message |
 | `alerts-test` | Send a test alert |
@@ -55,10 +55,11 @@ Templates, tracked orders, and alert webhooks are stored per Discord
 user on the bot host. One user never sees another user's data. A
 webhook URL is a secret: it is never echoed in replies or logs.
 
-Order status boundary: Hinkal private-withdrawal status needs the
-operator's wallet session signature, which the bot never holds. The bot
-checks the deposit transaction on BNB Chain and tracks the order;
-Hinkal-side status is shown in the web app after wallet authorization.
+Private pay flow: bot wallet signs the Hinkal session locally, prepares
+the order, approves the exact deposit amount (batch + fee), simulates,
+broadcasts the deposit, polls the order, and records order ID + deposit
+tx hash (BscScan link) in History automatically. Multi-recipient in one
+order via the Pay modal or a template.
 When a tracked order completes or fails, one alert is sent to your
 webhook:
 

@@ -20,7 +20,7 @@ import {createPublicKey,verify} from 'node:crypto';
 import {createStore} from './store.js';
 import {
   handlePay,handlePayAsync,handlePayHistory,handlePayAttachTx,handlePrivacy,handleWallet,handleTrack,handleStatus,
-  handleTemplateSave,handleTemplateList,handleTemplateShow,handleTemplateUse,
+  handleTemplateSave,handleTemplateList,handleTemplateShow,handleTemplateUse,handleTemplateUseAsync,
   handleTemplateDelete,handleAlertsSet,handleAlertsTest,handleAlertsStatus,handleWalletGenerate,handleWalletImport,handleWalletBalance,handleWalletExport,handleWalletDelete,handleWalletSend,handleWalletList,handleWalletSwitch,handleWalletReceive,handleWalletHistory,handleGas,handleWalletSettings,handleWalletBackup,handleWalletRestore,handleWalletBatch,handleWalletSwap,handlePriceAlert,handleScheduleAdd,handleScheduleList,handleScheduleExecute,handleWalletAddToken,
   handleAlertsOff
 } from './commands.js';
@@ -59,9 +59,9 @@ export function verifySignature(publicKeyHex, signatureHex, timestamp, rawBody) 
 }
 
 const TITLES = {
-  pay:'💸 Payment prepared','pay-history':'🧾 Payment history','pay-tx':'🧾 Payment updated',status:'🔎 Order status',track:'🔎 Tracking order',
+  pay:'💸 Private payment sent','pay-history':'🧾 Payment history','pay-tx':'🧾 Payment updated',status:'🔎 Order status',track:'🔎 Tracking order',
   'template-save':'🗂️ Template saved','template-list':'🗂️ Your templates',
-  'template-show':'🗂️ Template','template-use':'🗂️ Template simulation',
+  'template-show':'🗂️ Template','template-use':'💸 Template payment sent',
   'template-delete':'🗂️ Template deleted','alerts-set':'🔔 Alerts set',
   'alerts-test':'🔔 Test alert','alerts-status':'🔔 Alert status',
   'alerts-off':'🔔 Alerts off',privacy:'🛡️ Privacy',wallet:'👛 Wallet','wallet-generate':'👛 Wallet created','wallet-import':'👛 Wallet imported','wallet-balance':'👛 Balance','wallet-send':'👛 Sent','wallet-export':'👛 Export','wallet-delete':'👛 Deleted','wallet-add-token':'🪙 Token added'
@@ -100,7 +100,7 @@ async function runCommand(store, command, userId, opt = {}) {
     case 'template-save': return handleTemplateSave(store, userId, opt);
     case 'template-list': return handleTemplateList(store, userId);
     case 'template-show': return handleTemplateShow(store, userId, opt);
-    case 'template-use': return handleTemplateUse(store, userId, {...opt, token: opt.token || 'USDT'});
+    case 'template-use': return handleTemplateUseAsync(store, userId, {...opt, token: opt.token || 'USDT'});
     case 'template-delete': return handleTemplateDelete(store, userId, opt);
     case 'alerts-set': return handleAlertsSet(store, userId, opt);
     case 'alerts-test': return handleAlertsTest(store, userId);
@@ -124,7 +124,7 @@ const modalResponse = data => ({type: 9, data});
 // Discord requires an ack within 3s. Slow commands (RPC, webhook,
 // price) defer first, then edit the original message through the
 // interaction webhook (interaction token, no bot token needed).
-const SLOW = new Set(['pay','wallet-add-token','status','pay-tx','alerts-set','alerts-test','wallet-generate',
+const SLOW = new Set(['pay','template-use','wallet-add-token','status','pay-tx','alerts-set','alerts-test','wallet-generate',
   'wallet-import','wallet-balance','wallet-send','wallet-history',
   'wallet-batch','wallet-swap','gas','price','schedule-execute']);
 export const isSlow = c => SLOW.has(c);

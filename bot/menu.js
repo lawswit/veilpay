@@ -46,12 +46,11 @@ const SECTIONS = {
   pay: () => screen({
     title: '💸 Pay',
     description:
-      'Prepare and validate a private payroll payment here, then sign ' +
-      'the deposit in your wallet in the Veilpay app.\n\n' +
-      'For a multi-recipient batch, save a template first or use the app.',
+      'Send a private payment automatically from your bot wallet. ' +
+      'No app signing step: deposit, tx hash, and history are handled here.\n\n' +
+      'One recipient, or many: `Name,0xAddress,amount; Name,0xAddress,amount`.',
     components: [
       row(btn('modal:pay', 'New payment', 3), btn('run:pay-history', 'History', 1)),
-      row(btn('modal:pay-tx', 'Add tx hash', 2), linkBtn('Open Veilpay ↗', APP_URL)),
       backRow(),
     ],
   }),
@@ -122,7 +121,7 @@ const SECTIONS = {
     title: '❓ Help',
     description:
       '**Wallet** generate/import, then balance, receive, send.\n' +
-      '**Pay** prepare a private payment. **Status** check an order.\n\n' +
+      '**Pay** sends privately and automatically from your bot wallet. **Status** check an order.\n\n' +
       'Advanced tools stay on slash commands, not buttons.',
     components: [backRow()],
   }),
@@ -158,11 +157,12 @@ const modal = (id, title, fields) =>
   ({ custom_id: `veilpay:modal:${id}`, title, components: fields });
 
 export const MODALS = {
-  pay: () => modal('pay', 'New private payment', [
+  pay: () => modal('pay', 'New private payment (auto-send)', [
     field('token', 'Token: BNB, USDT, USDC, WBNB, or 0x contract', { placeholder: 'USDT' }),
-    field('recipient', 'Recipient wallet address', { placeholder: '0x…' }),
-    field('amount', 'Amount', { placeholder: '10' }),
-    field('agent', 'Agent or contractor name', { required: false, placeholder: 'Research Agent' }),
+    field('recipient', 'Recipient 0x, or Name,0x,amount; Name,0x,amount',
+      { style: 2, maxLength: 1000, placeholder: '0x…  OR  Research,0x…,5; Security,0x…,5' }),
+    field('amount', 'Amount (single recipient only)', { required: false, placeholder: '10' }),
+    field('agent', 'Agent name (single recipient)', { required: false, placeholder: 'Research Agent' }),
   ]),
   'pay-tx': () => modal('pay-tx', 'Add tx hash to payment', [
     field('number', 'Payment number (see History)', { placeholder: '1' }),

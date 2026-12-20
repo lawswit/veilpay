@@ -6,6 +6,7 @@ import {validateBatch,batchTotal,privacyReport} from '../src/lib/payroll.js';
 import {validateDiscordWebhook} from '../src/lib/features.js';
 import {walletHelp,handleWalletGenerate,handleWalletImport,handleWalletBalance,handleWalletExport,handleWalletDelete,handleWalletSend,handleWalletList,handleWalletSwitch,handleWalletReceive,handleWalletHistory,handleGas,handleWalletSettings,handleWalletBackup,handleWalletRestore,handleWalletBatch,handleWalletSwap,handlePriceAlert,handleScheduleAdd,handleScheduleList,handleScheduleExecute,handleWalletAddToken} from './wallet.js';
 import {presetToken,resolveToken,PRESET_SYMBOLS} from './tokens.js';
+import {privateSendAuto} from './hinkal.js';
 export {handleWalletGenerate,handleWalletImport,handleWalletBalance,handleWalletExport,handleWalletDelete,handleWalletSend,handleWalletList,handleWalletSwitch,handleWalletReceive,handleWalletHistory,handleGas,handleWalletSettings,handleWalletBackup,handleWalletRestore,handleWalletBatch,handleWalletSwap,handlePriceAlert,handleScheduleAdd,handleScheduleList,handleScheduleExecute,handleWalletAddToken};
 import {parseTemplateRecipients,validateTemplate,templateToCsv,useTemplate,formatTemplate} from './templates.js';
 import {isOrderId,isTxHash,txStatus,formatOrder} from './orders.js';
@@ -18,7 +19,7 @@ export const commands=[
   options:[
    {name:'menu',description:'Open the Veilpay button menu',type:1},
    {name:'help',description:'How to use the Veilpay bot',type:1},
-   {name:'pay',description:'Prepare a private payroll batch',type:1,options:[
+   {name:'pay',description:'Send a private payment automatically from your bot wallet',type:1,options:[
     {name:'token',description:'Token to pay with',type:3,required:true,choices:[{name:'BNB',value:'BNB'},{name:'USDT',value:'USDT'},{name:'USDC',value:'USDC'},{name:'WBNB',value:'WBNB'},{name:'Custom contract',value:'CUSTOM'}]},
     {name:'recipient',description:'Recipient wallet address',type:3,required:true},
     {name:'amount',description:'Amount to pay',type:10,required:true},
@@ -41,7 +42,7 @@ export const commands=[
    {name:'template-list',description:'List your batch templates',type:1},
    {name:'template-show',description:'Show one batch template',type:1,options:[
     {name:'name',description:'Template name',type:3,required:true}]},
-   {name:'template-use',description:'Simulate a template at a budget cap',type:1,options:[
+   {name:'template-use',description:'Send a template batch privately at a budget cap',type:1,options:[
     {name:'name',description:'Template name',type:3,required:true},
     {name:'cap',description:'Budget cap',type:10,required:false},
     {name:'token',description:'Token symbol',type:3,required:false}]},
@@ -74,33 +75,36 @@ export function handlePay(store,userId,opt){
  const batch=[{name:agent,address:recipient,amount}];
  const errors=validateBatch(batch);
  if(errors.length)return {ok:false,message:errors.join('\n')};
- let number=null;
- if(store&&userId&&store.addPayment){
-  store.addPayment(userId,{token:symbol,tokenAddress:tokenMeta?.address||presetToken(symbol)?.address||null,
-   tokenName:tokenMeta?.name||null,decimals:tokenMeta?.decimals??18,
-   amount:batchTotal(batch),to:recipient,
-   agent,status:'prepared',txHash:null,at:new Date().toISOString()});
-  number=1; // newest first
- }
  const detected=tokenMeta?.custom?
   `Token detected: ${tokenMeta.symbol} (${tokenMeta.name}), decimals ${tokenMeta.decimals}`+
   (tokenMeta.balanceText?`, balance ${tokenMeta.balanceText}`:'')+'.\n':'';
- return {ok:true,batch,total:batchTotal(batch),token:symbol,number,
-  message:detected+`Private payment prepared for ${agent}. Total ${batchTotal(batch)} ${symbol}.`+
-   (number?` Saved to History as payment #${number}.`:'')+
-   `\nNext: sign the deposit in the Veilpay app: ${APP_URL}`+
-   `\nAfter signing, tap Pay → Add tx hash so it moves from prepared to submitted/completed with a BscScan link. It will not stay stuck as prepared.`};
+ return {ok:true,batch,total:batchTotal(batch),token:symbol,
+  message:detected+`Private payment validated for ${agent}. Total ${batchTotal(batch)} ${symbol}.`};
 }
 
-// Payment entry used by Discord: presets pass through, custom
-// contract is fetched first (name/symbol/decimals/balance), saved to
-// the user's token list, then the payment is prepared.
-export async function handlePayAsync(store,userId,opt,fetchFn=fetch){
+export function parsePayRecipients(opt){
+ if(Array.isArray(opt?.recipients)&&opt.recipients.length)return opt.recipients;
+ const text=String(opt?.recipientsText||opt?.recipient||'').trim();
+ if(text.includes(',')){
+  return text.split(/[;\n]+/).map(x=>x.trim()).filter(Boolean).map(part=>{
+   const [name,address,amount]=part.split(',').map(x=>x?.trim());
+   return {name:name||'Agent',address,amount};
+  });
+ }
+ return [{name:opt?.agent||'Agent',address:text,amount:opt?.amount}];
+}
+
+// Discord payment: resolve token (custom fetched first), then send
+// privately and automatically from the bot wallet via Hinkal.
+// Deposit tx hash is recorded in History automatically.
+export async function handlePayAsync(store,userId,opt,fetchFn=fetch,sendOpts){
  const input=String(opt?.contract||'').trim()||
   (String(opt?.token||'').trim().toUpperCase()==='CUSTOM'?'':opt?.token);
  if(!input)return {ok:false,message:'Custom token: paste the BEP20 contract address.'};
+ const recipients=parsePayRecipients(opt);
  let meta;
  const owner=store?.getWallet?.(userId)?.address;
+ if(!owner)return {ok:false,message:'No wallet yet. Tap Wallet → Generate or Import, fund it, then Pay. Payment sends automatically from that wallet.'};
  try{meta=await resolveToken(fetchFn,input,owner);}
  catch(e){return {ok:false,message:e.message};}
  if(meta.custom){
@@ -111,7 +115,20 @@ export async function handlePayAsync(store,userId,opt,fetchFn=fetch){
    meta={...meta,balanceText:`${formatUnits(meta.balance,meta.decimals)} ${meta.symbol}`};
   }
  }
- return handlePay(store,userId,{...opt,token:meta.symbol,tokenMeta:meta});
+ try{
+  const sent=await privateSendAuto(store,userId,{meta,recipients},fetchFn,sendOpts);
+  if(sent.ok&&meta.custom)
+   sent.message=`Token detected: ${meta.symbol} (${meta.name}), decimals ${meta.decimals}, balance ${meta.balanceText}.\n`+sent.message;
+  return sent;
+ }catch(e){return {ok:false,message:'Private payment stopped, check balance/gas and try again: '+e.message};}
+}
+
+export async function handleTemplateUseAsync(store,userId,{name,cap=100,token='USDT',contract},fetchFn=fetch,sendOpts){
+ const template=store.getTemplate(userId,name);
+ if(!template)return {ok:false,message:`Template "${name}" not found.`};
+ const {recipients,total,simulation}=useTemplate(template,{cap,token});
+ if(!simulation.ok)return {ok:false,message:'Template not ready: '+simulation.warnings.join('; ')};
+ return handlePayAsync(store,userId,{token,contract,recipients},fetchFn,sendOpts);
 }
 
 const bscLink=hash=>`[View on BscScan](https://bscscan.com/tx/${hash})`;
@@ -121,7 +138,7 @@ export function handlePayHistory(store,userId){
   return {ok:true,message:'No payments yet. Tap Pay → New payment.'};
  return {ok:true,message:list.slice(0,10).map((p,i)=>
   `#${i+1} ${p.at?.slice(0,10)||''} ${p.amount} ${p.token} → ${p.agent||'Agent'} · ${p.status}`+
-  (p.txHash?` · ${bscLink(p.txHash)}`:' · no tx yet (Pay → Add tx hash)')
+  (p.txHash?` · ${bscLink(p.txHash)}`:'')
  ).join('\n')};
 }
 export async function handlePayAttachTx(store,userId,{number,tx},fetchFn=fetch){
@@ -220,7 +237,7 @@ export function handleTemplateUse(store,userId,{name,cap=100,token='USDT'}){
  return {ok:simulation.ok,recipients,total,
   message:`Template "${name}" at cap ${cap} ${token}, total ${total} ${token}:\n`+
    lines.join('\n')+warnings+
-   `\nOpen Veilpay to sign the deposit with your wallet: ${APP_URL}`};
+   `\nTap Use template / run template-use to send it privately and automatically from your bot wallet.`};
 }
 
 export function handleTemplateDelete(store,userId,{name}){

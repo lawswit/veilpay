@@ -41,7 +41,7 @@ test('command tree has status, template, and alerts subcommands',()=>{
   for(const s of ['wallet-balance','wallet-add-token','wallet-list','wallet-receive','wallet-history']) assert.ok(subs.includes(s),s);
 });
 
-test('pay prepares a validated batch + history tx attach',async()=>{
+test('pay validates batch + legacy history tx attach',async()=>{
   const r=handlePay({recipient:A,amount:10,agent:'Research Agent',token:'BNB'});
   assert.equal(r.ok,true);assert.equal(r.total,10);assert.equal(r.token,'BNB');
   assert.match(r.message,/10 BNB/);
@@ -51,8 +51,9 @@ test('pay prepares a validated batch + history tx attach',async()=>{
   // History: prepared -> attach tx -> completed with clickable BscScan.
   const store=createStore(null);
   const prep=handlePay(store,'u-pay',{recipient:A,amount:5,agent:'Research Agent',token:'USDT'});
-  assert.equal(prep.number,1);assert.match(prep.message,/Add tx hash/);
-  assert.match(handlePayHistory(store,'u-pay').message,/#1 .*5 USDT.*prepared.*no tx yet/);
+  assert.equal(prep.ok,true);assert.doesNotMatch(prep.message,/prepared|sign the deposit/);
+  store.addPayment('u-pay',{token:'USDT',amount:'5',agent:'Research Agent',status:'prepared',txHash:null,at:new Date().toISOString()});
+  assert.match(handlePayHistory(store,'u-pay').message,/#1 .*5 USDT.*prepared/);
   const hash='0x'+'ab'.repeat(32);
   const fetchFn=async()=>({ok:true,json:async()=>({result:{status:'0x1',blockNumber:'0x10',gasUsed:'0x5208'}})});
   const done=await handlePayAttachTx(store,'u-pay',{number:'1',tx:hash},fetchFn);
@@ -62,7 +63,8 @@ test('pay prepares a validated batch + history tx attach',async()=>{
   assert.equal((await handlePayAttachTx(store,'u-pay',{number:'9',tx:hash},fetchFn)).ok,false);
   assert.equal((await handlePayAttachTx(store,'u-pay',{number:'1',tx:'bad'},fetchFn)).ok,false);
   assert.deepEqual(labelsOf(sectionMenu('pay')),
-    ['New payment','History','Add tx hash','Open Veilpay ↗','⬅ Back to menu']);
+    ['New payment','History','⬅ Back to menu']);
+  assert.ok(!JSON.stringify(sectionMenu('pay')).includes('Add tx hash'));
 });
 
 test('template save/list/show/use/delete, isolated per user',()=>{
@@ -396,6 +398,19 @@ function tokenMock(){
  const fn=async(url,opts={})=>{
   if(String(url).includes('binance.com'))
    return {ok:true,json:async()=>({price:'900.00'})};
+  if(String(url).includes('api.hinkal.io/create-session'))
+   return {ok:true,json:async()=>({ok:true})};
+  if(String(url).includes('api.hinkal.io/private-send/'))
+   return {ok:true,json:async()=>({status:'completed'})};
+  if(String(url).includes('api.hinkal.io/private-send')){
+   calls.push({hinkal:JSON.parse(opts.body),sig:opts.headers['x-hinkal-request-signature']});
+   const totalIn=JSON.parse(opts.body).recipients.reduce((a,r)=>a+BigInt(r.amount),0n);
+   const amt=(totalIn+totalIn/10n).toString(16).padStart(64,'0');
+   const data='0x12345678'+(0).toString(16).padStart(64,'0')
+    +(64).toString(16).padStart(64,'0')+(1).toString(16).padStart(64,'0')+amt;
+   return {ok:true,json:async()=>({orderId:ORDER,fee:'0.1',amountIn:String(totalIn+totalIn/10n),
+    txData:{to:'0x4444444444444444444444444444444444444444',data,value:'0'}})};
+  }
   const body=JSON.parse(opts.body);calls.push(body);
   const {method,params}=body;let result='0x0';
   if(method==='eth_getBalance')result='0x'+(10n**18n).toString(16);
@@ -404,6 +419,7 @@ function tokenMock(){
   else if(method==='eth_gasPrice')result='0x3b9aca00';
   else if(method==='eth_estimateGas')result='0x30d40';
   else if(method==='eth_sendRawTransaction')result='0x'+'ef'.repeat(32);
+  else if(method==='eth_getTransactionReceipt')result={status:'0x1',blockNumber:'0x10'};
   else if(method==='eth_call'){
    const {to,data}=params[0];
    if(to===CUSTOM&&data.startsWith('0x06fdde03'))result=abiStr('My Token');
@@ -431,6 +447,10 @@ test('preset tokens USDC WBNB BNB USDT in pay choices and balance',async()=>{
  assert.equal(sent.ok,true);assert.match(sent.message,/Sent 2 USDC/);
  const prep=await handlePayAsync(store,'u',{token:'WBNB',recipient:A,amount:1},fetchFn);
  assert.equal(prep.ok,true);assert.equal(prep.token,'WBNB');
+ assert.match(prep.message,/sent automatically/);
+ assert.match(prep.message,/View on BscScan/);
+ assert.equal(prep.status,'completed');
+ assert.match(handlePayHistory(store,'u').message,/completed.*View on BscScan/);
 });
 
 test('custom contract fetched first: name symbol decimals balance, send + pay',async()=>{
@@ -456,8 +476,33 @@ test('custom contract fetched first: name symbol decimals balance, send + pay',a
   {token:'CUSTOM',contract:CUSTOM,recipient:A,amount:3,agent:'Agent'},fetchFn);
  assert.equal(prep.ok,true);assert.equal(prep.token,'MYT');
  assert.match(prep.message,/Token detected: MYT \(My Token\), decimals 6, balance 12\.5 MYT/);
- assert.match(handlePayHistory(store,'u').message,/3 MYT/);
+ assert.match(handlePayHistory(store,'u').message,/3 MYT.*completed.*View on BscScan/);
  assert.equal(store.listCustomTokens('u').length,1,'saved once, deduped');
  const bad=await handleWalletSend(store,'u',{token:'DOGE',to:B,amount:'1'},fetchFn);
  assert.equal(bad.ok,false);assert.match(bad.message,/custom 0x contract/);
+});
+
+import {handleTemplateUseAsync} from '../bot/commands.js';
+test('private pay auto-sends multi-recipient + template, txhash in history',async()=>{
+ const store=createStore(null),fetchFn=tokenMock();
+ await handleWalletImport(store,'u',{key:KEY1},fetchFn);
+ const multi=await handlePayAsync(store,'u',
+  {token:'USDT',recipient:`Research,${A},2; Security,${B},3`},fetchFn);
+ assert.equal(multi.ok,true,multi.message);
+ assert.equal(multi.total,'5');assert.equal(multi.recipients.length,2);
+ assert.match(multi.message,/sent automatically/);
+ assert.match(multi.message,/Research: 2 USDT/);
+ assert.match(multi.message,/Security: 3 USDT/);
+ assert.match(multi.message,/Deposit tx: \[View on BscScan\]/);
+ const hinkal=fetchFn.calls.find(c=>c.hinkal);
+ assert.equal(hinkal.hinkal.recipients.length,2);
+ assert.equal(hinkal.hinkal.tokenAddress,'0x55d398326f99059fF775485246999027B3197955');
+ assert.ok(hinkal.sig&&hinkal.sig.length===128,'request signed');
+ assert.match(handlePayHistory(store,'u').message,/#1 .*5 USDT.*completed.*View on BscScan/);
+ handleTemplateSave(store,'u',{name:'core',recipients:`Research,${A},40; Security,${B},60`});
+ const tpl=await handleTemplateUseAsync(store,'u',{name:'core',cap:5,token:'USDT'},fetchFn);
+ assert.equal(tpl.ok,true,tpl.message);assert.equal(tpl.total,'5');
+ assert.equal(tpl.recipients.length,2);
+ const noWallet=await handlePayAsync(store,'nobody',{token:'USDT',recipient:A,amount:1},fetchFn);
+ assert.equal(noWallet.ok,false);assert.match(noWallet.message,/No wallet yet/);
 });

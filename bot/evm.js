@@ -91,6 +91,18 @@ export function signDigest(k,digest){
   return {r,s,rec};
  }
 }
+export function publicKeyCompressed(k){
+ const p=mul(k);
+ return (p.y&1n?'03':'02')+p.x.toString(16).padStart(64,'0');
+}
+// EIP-191 personal_sign with the bot wallet key.
+export function signMessage(k,message){
+ const msg=Buffer.from(String(message),'utf8');
+ const prefix=Buffer.from(`\x19Ethereum Signed Message:\n${msg.length}`,'utf8');
+ const {r,s,rec}=signDigest(k,keccak256(Buffer.concat([prefix,msg])));
+ return '0x'+r.toString(16).padStart(64,'0')+s.toString(16).padStart(64,'0')
+  +(27+rec).toString(16).padStart(2,'0');
+}
 export function rlp(items){
  if(Array.isArray(items)){
   const payload=Buffer.concat(items.map(rlp));
