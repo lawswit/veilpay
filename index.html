@@ -43,12 +43,12 @@ ul{line-height:1.9;color:var(--muted)}li b{color:var(--text)}
 <table><thead><tr><th>Agent</th><th>Address</th><th>%</th><th>Amount</th><th></th></tr></thead><tbody id="rows"></tbody></table>
 <p class="row"><button class="ghost" id="add">+ Add recipient</button><button class="ghost" id="equal">% Equal split</button>
 <label>Budget cap <input id="cap" type="number" value="1000" style="width:120px"></label>
-<label>Token <select id="token" style="background:#0e1013;border:1px solid var(--line);border-radius:12px;color:var(--text);padding:14px;font-size:17px">
-<option value="0x55d398326f99059fF775485246999027B3197955">₮ USDT</option>
-<option value="0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d">$ USDC</option>
-<option value="0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c">◆ WBNB</option>
-<option value="native">◆ BNB (native)</option>
-</select></label></p>
+<span>Token <span id="tokenPicker" style="display:inline-flex;gap:8px;vertical-align:middle">
+<button type="button" class="ghost tokenBtn" data-token="0x55d398326f99059fF775485246999027B3197955"><img src="https://s2.coinmarketcap.com/static/img/coins/64x64/825.png" alt="USDT" width="22" height="22" style="vertical-align:-5px"> USDT</button>
+<button type="button" class="ghost tokenBtn" data-token="0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d"><img src="https://s2.coinmarketcap.com/static/img/coins/64x64/3408.png" alt="USDC" width="22" height="22" style="vertical-align:-5px"> USDC</button>
+<button type="button" class="ghost tokenBtn" data-token="0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c"><img src="https://s2.coinmarketcap.com/static/img/coins/64x64/1839.png" alt="WBNB" width="22" height="22" style="vertical-align:-5px"> WBNB</button>
+<button type="button" class="ghost tokenBtn" data-token="native"><img src="https://s2.coinmarketcap.com/static/img/coins/64x64/1839.png" alt="BNB" width="22" height="22" style="vertical-align:-5px"> BNB</button>
+</span></span><input type="hidden" id="token" value="0x55d398326f99059fF775485246999027B3197955"></p>
 <p id="errors" class="err"></p>
 <p class="row"><button id="prepare">➤ Prepare private send</button><span id="status" class="muted"></span></p>
 </section>
@@ -107,6 +107,8 @@ $('add').onclick=()=>{recipients.push({name:'Agent',address:'',amount:0,percent:
 $('equal').onclick=()=>{recipients=equalSplit(recipients,Number($('cap').value||0));render();};
 $('cap').addEventListener('input',()=>{recipients=applyPercentages(recipients,Number($('cap').value||0));render();});
 let account=null;
+document.querySelectorAll('.tokenBtn').forEach(b=>{const paint=()=>{document.querySelectorAll('.tokenBtn').forEach(x=>x.style.borderColor=x.dataset.token===$('token').value?'var(--amber)':'var(--line)');};
+ b.onclick=()=>{$('token').value=b.dataset.token;paint();};paint();});
 $('connect').title='Connect an injected wallet on BNB Chain';
 $('connect').onclick=async()=>{
  if(!window.ethereum){$('status').textContent='No injected wallet found. Install a wallet to continue.';return;}
