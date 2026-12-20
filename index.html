@@ -144,6 +144,16 @@ details.tools[open] summary::before{content:"– "}
 .tools-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .advanced{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;margin-top:14px}
 .advanced input[type=text]{flex:1;min-width:180px;width:auto}
+.tools-sections{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.tool-box{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:13px 15px;min-width:0}
+.tool-box h4{font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:var(--amber);margin-bottom:9px}
+.tool-box p,.tool-out{color:var(--muted);font-size:13px;line-height:1.65;word-break:break-word}
+.tool-out:empty{display:none}
+.tool-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:9px}
+.tool-row input,.tool-row select{flex:1;min-width:110px;width:auto}
+.mini-list{display:flex;flex-direction:column;gap:6px;margin-top:9px;font-size:13px;color:var(--muted)}
+.mini-list .row{display:flex;justify-content:space-between;gap:8px;align-items:center}
+@media(max-width:1180px){.tools-sections{grid-template-columns:1fr}}
 #merchantQr,#privacySimResult,#orderHistory{color:var(--muted);font-size:13.5px;margin-top:12px;line-height:1.7;word-break:break-all}
 #merchantQr:empty,#privacySimResult:empty,#orderHistory:empty{display:none}
 
@@ -290,37 +300,61 @@ details.tools[open] summary::before{content:"– "}
           <button class="ghost small" id="csvTemplate">CSV template</button>
           <button class="ghost small" id="exportBatch">Export batch CSV</button>
           <button class="ghost small" id="exportDisclosure">Auditor disclosure</button>
-          <button class="ghost small" id="saveTemplate">Save template</button>
-          <button class="ghost small" id="loadTemplate">Load template</button>
-          <button class="ghost small" id="addressBook">Address book</button>
-          <button class="ghost small" id="encryptBatch">Encrypt batch</button>
-          <button class="ghost small" id="taxProof">Tax proof</button>
-          <button class="ghost small" id="merchantLink">Merchant link</button>
-          <button class="ghost small" id="privacySim">Privacy simulation</button>
         </div>
-        <div class="advanced">
-          <label>Schedule
-            <select id="schedule">
-              <option value="once">Once</option>
-              <option value="weekly">Weekly</option>
-              <option value="monthly">Monthly</option>
-            </select>
-          </label>
-          <label>Approvals <input id="approvals" type="number" min="1" max="5" value="1" style="width:60px"></label>
-          <label>History token
-            <select id="historyFilter">
-              <option value="">All tokens</option><option>USDT</option><option>USDC</option>
-              <option>WBNB</option><option>BNB</option>
-            </select>
-          </label>
+        <div class="tools-sections">
+          <div class="tool-box"><h4>Batch simulation</h4>
+            <p>Dry-run before signing: totals, allowance, warnings, privacy.</p>
+            <div class="tool-row"><button class="ghost small" id="privacySim">Simulate batch</button></div>
+            <div class="tool-out" id="privacySimResult"></div></div>
+          <div class="tool-box"><h4>Private receipts</h4>
+            <p>One receipt per recipient. Proves one payment, reveals no one else.</p>
+            <div class="tool-row"><button class="ghost small" id="receipts">Download receipts</button></div>
+            <div class="tool-out" id="receiptOut"></div></div>
+          <div class="tool-box"><h4>Approval quorum</h4>
+            <p>Require N unique wallet approvals before preparing.</p>
+            <div class="tool-row"><label>Approvals <input id="approvals" type="number" min="1" max="5" value="1" style="width:60px"></label>
+            <button class="ghost small" id="addApproval">Approve with wallet</button></div>
+            <div class="tool-out" id="quorumOut"></div></div>
+          <div class="tool-box"><h4>Address book</h4>
+            <p>Save agents locally, reuse in one click.</p>
+            <div class="tool-row"><button class="ghost small" id="addressBook">Save current agents</button></div>
+            <div class="mini-list" id="addressBookList"></div></div>
+          <div class="tool-box"><h4>Batch templates</h4>
+            <div class="tool-row"><input id="templateName" type="text" placeholder="Template name">
+            <button class="ghost small" id="saveTemplate">Save</button></div>
+            <div class="mini-list" id="templateList"></div></div>
+          <div class="tool-box"><h4>Recurring schedule</h4>
+            <p>Reminder only: wallet still confirms every send.</p>
+            <div class="tool-row"><select id="schedule">
+              <option value="once">Once</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
+            </select><button class="ghost small" id="saveSchedule">Save schedule</button></div>
+            <div class="tool-out" id="scheduleOut"></div></div>
+          <div class="tool-box"><h4>Discord alerts</h4>
+            <div class="tool-row"><input id="discordWebhook" type="text" placeholder="https://discord.com/api/webhooks/...">
+            <button class="ghost small" id="testWebhook">Test</button></div>
+            <div class="tool-out" id="webhookOut"></div></div>
+          <div class="tool-box"><h4>Merchant checkout QR</h4>
+            <div class="tool-row"><input id="merchantName" type="text" placeholder="Merchant name (optional)">
+            <button class="ghost small" id="merchantLink">Create QR</button></div>
+            <div class="tool-out" id="merchantQr"></div></div>
+          <div class="tool-box"><h4>Tax proof</h4>
+            <p>Amounts for tax records, addresses withheld, hashed proof ID.</p>
+            <div class="tool-row"><button class="ghost small" id="taxProof">Export tax proof</button></div>
+            <div class="tool-out" id="taxOut"></div></div>
+          <div class="tool-box"><h4>Encrypted batch</h4>
+            <p>Password-encrypted local export (AES-GCM). Same password decrypts.</p>
+            <div class="tool-row"><input id="batchPassword" type="password" placeholder="Password (min 8)">
+            <button class="ghost small" id="encryptBatch">Encrypt</button>
+            <button class="ghost small" id="decryptBatch">Decrypt file</button></div>
+            <input id="encryptedFile" type="file" accept=".json" hidden>
+            <div class="tool-out" id="encryptOut"></div></div>
+          <div class="tool-box" style="grid-column:1/-1"><h4>Order history dashboard</h4>
+            <div class="tool-row"><label>Token
+              <select id="historyFilter"><option value="">All tokens</option><option>USDT</option><option>USDC</option><option>WBNB</option><option>BNB</option></select></label>
+            <button class="ghost small" id="clearHistory">Clear history</button></div>
+            <div class="tool-out" id="historyStats"></div>
+            <div class="tool-out" id="orderHistory"></div></div>
         </div>
-        <div class="advanced">
-          <input id="discordWebhook" type="text" placeholder="Discord webhook for order alerts">
-          <button class="ghost small" id="testWebhook">Test webhook</button>
-        </div>
-        <div id="merchantQr"></div>
-        <div id="privacySimResult"></div>
-        <div id="orderHistory"></div>
       </details>
       <div class="status-strip mono">
         <span>CHAIN 56 · BNB MAINNET</span><span>ROUTING · HINKAL PRIVATE SEND</span><span>KEYS · NEVER LEAVE WALLET</span>
@@ -505,6 +539,7 @@ function update(){
  if(!g.withinCap)reasons.push('Total exceeds budget cap');
  if(usd<0.01)reasons.push('Minimum batch is $0.01, current $'+usd.toFixed(4));
  if(Number($('cap').value||0)>100)reasons.push('Maximum budget cap is 100');
+ if(typeof quorum==='function'&&!quorum().met)reasons.push('Approval quorum '+quorum().approved+'/'+quorum().required);
  $('prepareReason').textContent=reasons.length?'Prepare unavailable: '+reasons.join(' · '):'Ready to prepare. You will confirm the exact amount before signing.';
  $('prepare').disabled=reasons.length>0;
  $('prepare').style.opacity=reasons.length?'.45':'1';
@@ -535,34 +570,123 @@ function download(name,content,type='text/plain'){
  a.href=URL.createObjectURL(new Blob([content],{type}));
  a.download=name;a.click();URL.revokeObjectURL(a.href);
 }
+
+const tokenSymbol=()=>{const t=$('token').value;return t==='native'?'BNB':({'0x55d398326f99059ff775485246999027b3197955':'USDT','0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d':'USDC','0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c':'WBNB'})[t.toLowerCase()]||'USDT';};
+const fnv=str=>{let h=0x811c9dc5;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}return h.toString(16).padStart(8,'0');};
+let approvalsList=JSON.parse(localStorage.getItem('veilpayApprovals')||'[]');
+function quorum(){const req=Math.max(1,Number($('approvals')?.value||1));
+ const uniq=[...new Set(approvalsList.map(a=>a.address.toLowerCase()))];
+ return {approved:uniq.length,required:req,met:req<=1||uniq.length>=req,remaining:Math.max(0,req-uniq.length)};}
+function renderQuorum(){const q=quorum();
+ $('quorumOut').innerHTML=q.required<=1?'Single approval mode. Set Approvals above 1 for quorum.':
+  `<b>${q.approved}/${q.required}</b> unique approvals${q.met?' · quorum met':' · '+q.remaining+' more needed'}`
+  +(approvalsList.length?'<br>'+approvalsList.map(a=>a.address.slice(0,6)+'…'+a.address.slice(-4)).join(' · '):'');}
+
 function renderHistory(){
- let list=JSON.parse(localStorage.getItem('veilpayOrders')||'[]');
+ const all=JSON.parse(localStorage.getItem('veilpayOrders')||'[]');
  const f=$('historyFilter')?$('historyFilter').value:'';
- if(f)list=list.filter(o=>(o.token||'').includes(f)||o.status.includes(f));
- $('orderHistory').innerHTML=list.length?'<b>Order history</b><br>'+list.slice(-8).reverse()
-  .map(o=>o.time+' · '+o.orderId+' · '+o.total+' · '+o.status).join('<br>'):'';
+ const list=f?all.filter(o=>(o.token||'USDT')===f):all;
+ const by={};for(const o of all){const t=o.token||'USDT';by[t]=by[t]||{n:0,total:0};by[t].n++;by[t].total+=Number(o.total||0);}
+ $('historyStats').innerHTML=all.length?'<b>'+all.length+' orders</b> · '+Object.entries(by).map(([t,v])=>t+': '+v.n+' ('+v.total.toLocaleString()+')').join(' · '):'No orders yet. Completed private sends appear here.';
+ $('orderHistory').innerHTML=list.length?list.slice(-8).reverse()
+  .map(o=>o.time.slice(0,10)+' · '+(o.token||'USDT')+' '+o.total+' · '+o.orderId+' · '+o.status).join('<br>')
+  :(all.length?'No orders for this token.':'');
 }
-$('saveTemplate').onclick=()=>{localStorage.setItem('veilpayTemplate',JSON.stringify(recipients));
- toast('Template saved','ok');};
-$('loadTemplate').onclick=()=>{const t=localStorage.getItem('veilpayTemplate');
- if(!t){toast('No saved template','err');return;}recipients=JSON.parse(t);render();
- toast('Template loaded','ok');};
-$('addressBook').onclick=()=>{localStorage.setItem('veilpayAddressBook',JSON.stringify(recipients));
- toast(recipients.length+' agents saved to address book','ok');};
-$('encryptBatch').onclick=async()=>{
- const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt']);
- const iv=crypto.getRandomValues(new Uint8Array(12));
- const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,
-  new TextEncoder().encode(JSON.stringify(recipients)));
- download('veilpay-batch-encrypted.json',JSON.stringify({
-  iv:[...iv],cipher:[...new Uint8Array(cipher)]}),'application/json');
+function renderTemplates(){
+ const all=JSON.parse(localStorage.getItem('veilpayTemplates')||'{}');
+ const names=Object.keys(all);
+ $('templateList').innerHTML=names.length?names.map(n=>`<div class="row"><span>${n} · ${all[n].length} agents</span><span><button class="ghost small" data-load-template="${n}">Load</button> <button class="ghost small" data-del-template="${n}">×</button></span></div>`).join(''):'No templates saved.';
+ document.querySelectorAll('[data-load-template]').forEach(b=>b.onclick=()=>{recipients=JSON.parse(JSON.stringify(all[b.dataset.loadTemplate]));recipients=applyPercentages(recipients,Number($('cap').value||0));render();toast('Template loaded: '+b.dataset.loadTemplate,'ok');});
+ document.querySelectorAll('[data-del-template]').forEach(b=>b.onclick=()=>{delete all[b.dataset.delTemplate];localStorage.setItem('veilpayTemplates',JSON.stringify(all));renderTemplates();});
+}
+$('saveTemplate').onclick=()=>{const name=$('templateName').value.trim()||'Template '+(Object.keys(JSON.parse(localStorage.getItem('veilpayTemplates')||'{}')).length+1);
+ const all=JSON.parse(localStorage.getItem('veilpayTemplates')||'{}');all[name]=recipients;
+ localStorage.setItem('veilpayTemplates',JSON.stringify(all));renderTemplates();toast('Template saved: '+name,'ok');};
+function renderAddressBook(){
+ const book=JSON.parse(localStorage.getItem('veilpayAddressBook')||'[]');
+ $('addressBookList').innerHTML=book.length?book.map((a,i)=>`<div class="row"><span><b>${a.name}</b> ${a.address?a.address.slice(0,6)+'…'+a.address.slice(-4):'no address'}</span><span><button class="ghost small" data-use-addr="${i}">Use</button> <button class="ghost small" data-del-addr="${i}">×</button></span></div>`).join(''):'No saved agents.';
+ document.querySelectorAll('[data-use-addr]').forEach(b=>b.onclick=()=>{const a=book[b.dataset.useAddr];
+  recipients.push({name:a.name,address:a.address,amount:0,percent:0});
+  recipients=equalSplit(recipients,Number($('cap').value||0));render();toast(a.name+' added','ok');});
+ document.querySelectorAll('[data-del-addr]').forEach(b=>b.onclick=()=>{book.splice(b.dataset.delAddr,1);
+  localStorage.setItem('veilpayAddressBook',JSON.stringify(book));renderAddressBook();});
+}
+$('addressBook').onclick=()=>{const book=JSON.parse(localStorage.getItem('veilpayAddressBook')||'[]');
+ for(const r of recipients)if(!book.some(a=>a.address&&a.address.toLowerCase()===r.address.toLowerCase()))
+  book.push({name:r.name,address:r.address});
+ localStorage.setItem('veilpayAddressBook',JSON.stringify(book));renderAddressBook();
+ toast('Address book: '+book.length+' agents','ok');};
+$('receipts').onclick=()=>{const time=new Date().toISOString();
+ const receipts=recipients.map((r,i)=>{const core={type:'veilpay-private-receipt',version:1,recipient:r.name,
+  address:r.address,amount:Number(r.amount||0),token:tokenSymbol(),chain:'BNB Chain mainnet (56)',issuedAt:time};
+  return {...core,receiptId:'vp-'+fnv(JSON.stringify(core)+i),note:'Selective disclosure: one recipient only.'};});
+ download('veilpay-private-receipts.json',JSON.stringify(receipts,null,2),'application/json');
+ $('receiptOut').innerHTML=receipts.map(r=>r.recipient+': '+r.amount+' '+r.token+' · '+r.receiptId).join('<br>');
+ toast(receipts.length+' private receipts downloaded','ok');};
+$('addApproval').onclick=async()=>{
+ if(!account){toast('Connect Wallet first','err');return;}
+ try{const msg='Veilpay batch approval\nTotal: '+batchTotal(recipients)+' '+tokenSymbol()
+   +'\nRecipients: '+recipients.length+'\nTime: '+new Date().toISOString();
+  const hex='0x'+[...new TextEncoder().encode(msg)].map(b=>b.toString(16).padStart(2,'0')).join('');
+  const provider=window.ethereum||wcProvider;
+  const sig=await provider.request({method:'personal_sign',params:[hex,account]});
+  if(!approvalsList.some(a=>a.address.toLowerCase()===account.toLowerCase()))
+   approvalsList.push({address:account,signature:sig,time:new Date().toISOString()});
+  localStorage.setItem('veilpayApprovals',JSON.stringify(approvalsList));
+  renderQuorum();update();toast('Approval recorded '+quorum().approved+'/'+quorum().required,'ok');
+ }catch(e){toast('Approval cancelled','err');}};
+$('approvals').addEventListener('input',()=>{renderQuorum();update();});
+function renderSchedule(){
+ const sch=JSON.parse(localStorage.getItem('veilpaySchedule')||'null');
+ if(!sch||sch.frequency==='once'){$('scheduleOut').textContent='One-time batch.';return;}
+ const due=new Date(sch.nextRun)<=new Date();
+ $('scheduleOut').innerHTML=(due?'<b class="err">Due now.</b> ':'')+sch.frequency+' · next run '+sch.nextRun.slice(0,10)
+  +' · wallet confirms each send.';
+}
+$('saveSchedule').onclick=()=>{const f=$('schedule').value;const d=new Date();
+ if(f==='weekly')d.setDate(d.getDate()+7);else if(f==='monthly')d.setMonth(d.getMonth()+1);
+ localStorage.setItem('veilpaySchedule',JSON.stringify({frequency:f,nextRun:f==='once'?null:d.toISOString(),
+  recipients,cap:Number($('cap').value||0),token:tokenSymbol()}));
+ renderSchedule();toast('Schedule saved: '+f,'ok');};
+const b64=buf=>btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64=str=>Uint8Array.from(atob(str),c=>c.charCodeAt(0));
+async function deriveBatchKey(password,salt){
+ const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:150000,hash:'SHA-256'},base,
+  {name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
+$('encryptBatch').onclick=async()=>{const pw=$('batchPassword').value;
+ if(pw.length<8){toast('Password min 8 characters','err');return;}
+ const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+ const key=await deriveBatchKey(pw,salt);
+ const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(recipients)));
+ download('veilpay-batch-encrypted.json',JSON.stringify({type:'veilpay-encrypted-batch',version:1,
+  kdf:'PBKDF2-SHA256-150k',salt:b64(salt),iv:b64(iv),cipher:b64(cipher)},null,2),'application/json');
+ $('encryptOut').textContent='Encrypted with your password. Keep both file and password.';
  toast('Encrypted batch exported','ok');};
-$('taxProof').onclick=()=>{download('veilpay-tax-proof.json',JSON.stringify({
- generatedAt:new Date().toISOString(),chain:'BNB Chain mainnet',total:batchTotal(recipients),
- recipients:recipients.map(r=>({name:r.name,amount:r.amount})),note:'Addresses withheld'},null,2),
- 'application/json');toast('Tax proof exported','ok');};
+$('decryptBatch').onclick=()=>$('encryptedFile').click();
+$('encryptedFile').addEventListener('change',async()=>{const file=$('encryptedFile').files[0];if(!file)return;
+ try{const data=JSON.parse(await file.text());
+  if(data.type!=='veilpay-encrypted-batch')throw new Error('Not a Veilpay encrypted batch');
+  const key=await deriveBatchKey($('batchPassword').value,unb64(data.salt));
+  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(data.iv)},key,unb64(data.cipher));
+  recipients=JSON.parse(new TextDecoder().decode(plain));
+  recipients=applyPercentages(recipients,Number($('cap').value||0));render();
+  $('encryptOut').textContent='Decrypted '+recipients.length+' recipients.';
+  toast('Batch decrypted','ok');
+ }catch(e){toast('Decrypt failed: wrong password or file','err');}});
+$('taxProof').onclick=()=>{const rows=recipients.map(r=>({name:r.name,amount:Number(r.amount||0),token:tokenSymbol()}));
+ const core={type:'veilpay-tax-proof',generatedAt:new Date().toISOString(),chain:'BNB Chain mainnet (56)',
+  token:tokenSymbol(),total:batchTotal(recipients),recipientCount:recipients.length,rows,
+  note:'Recipient addresses withheld; amounts disclosed for tax records.'};
+ const proof={...core,proofId:'vp-tax-'+fnv(JSON.stringify(core))};
+ download('veilpay-tax-proof.json',JSON.stringify(proof,null,2),'application/json');
+ $('taxOut').textContent='Proof '+proof.proofId+' · total '+proof.total+' '+proof.token;
+ toast('Tax proof exported','ok');};
+const validWebhook=url=>{try{const u=new URL(url);return u.protocol==='https:'
+ &&/(^|\.)discord(app)?\.com$/.test(u.hostname)&&u.pathname.startsWith('/api/webhooks/');}catch{return false;}};
 async function notifyDiscord(content){
  const hook=$('discordWebhook').value.trim();if(!hook)return false;
+ if(!validWebhook(hook))throw new Error('Not a Discord webhook URL');
  localStorage.setItem('veilpayWebhook',hook);
  const r=await fetch(hook,{method:'POST',headers:{'content-type':'application/json'},
   body:JSON.stringify({content})});
@@ -571,19 +695,28 @@ async function notifyDiscord(content){
 $('discordWebhook').value=localStorage.getItem('veilpayWebhook')||'';
 $('testWebhook').onclick=async()=>{
  try{const ok=await notifyDiscord('Veilpay webhook connected. Order alerts will appear here.');
+  $('webhookOut').textContent=ok?'Connected. Order submitted/completed alerts go here.':'Webhook rejected.';
   toast(ok?'Discord webhook works':'Webhook rejected',ok?'ok':'err');}
- catch(e){toast('Webhook failed: '+e.message,'err');}};
-$('privacySim').onclick=()=>{const p=privacyReport(recipients);
- $('privacySimResult').innerHTML='<b>Before sending:</b> public chain sees one deposit of '+
- batchTotal(recipients)+'. Private: '+p.staysPrivate.join(', ')+
- '. Selective: '+p.selectivelyDisclosable.join(', ')+'.';
- toast('Privacy simulation ready','ok');};
+ catch(e){$('webhookOut').textContent=e.message;toast('Webhook failed: '+e.message,'err');}};
+$('privacySim').onclick=()=>{const errors=validateBatch(recipients);const total=batchTotal(recipients);
+ const g=budgetGuard(recipients,Number($('cap').value||0));const p=privacyReport(recipients);
+ const warn=[];if(!g.withinCap)warn.push('over budget cap');
+ if(recipients.length===1)warn.push('single recipient, smallest privacy set');
+ $('privacySimResult').innerHTML='<b>Simulation:</b> '+(errors.length?'not ready, '+errors[0]:'ready to sign')
+  +'<br>Total '+total.toLocaleString()+' '+tokenSymbol()+' · allowance needed '+(tokenSymbol()==='BNB'?'none (native)':total+' '+tokenSymbol())
+  +'<br>Per recipient: '+recipients.map(r=>r.name+' '+Number(r.amount||0).toLocaleString()).join(' · ')
+  +'<br>Public chain sees one deposit. Private: '+p.staysPrivate.join(', ')+'.'
+  +(warn.length?'<br>Warnings: '+warn.join(', '):'');
+ toast('Simulation ready','ok');};
 $('historyFilter').onchange=()=>renderHistory();
-$('merchantLink').onclick=()=>{const link=location.origin+location.pathname+
- '?pay='+batchTotal(recipients)+'&token='+$('token').value;
- $('merchantQr').innerHTML='Merchant checkout: <a href="'+link+'">'+link+'</a><br>'+
-  '<img alt="Merchant payment QR" width="160" height="160" src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data='+encodeURIComponent(link)+'">';
- toast('Merchant link ready','ok');};
+$('clearHistory').onclick=()=>{localStorage.removeItem('veilpayOrders');renderHistory();toast('History cleared','ok');};
+$('merchantLink').onclick=()=>{const q=new URLSearchParams({pay:String(batchTotal(recipients)),token:tokenSymbol()});
+ const name=$('merchantName').value.trim();if(name)q.set('merchant',name);
+ const link=location.origin+location.pathname+'?'+q;
+ $('merchantQr').innerHTML='Checkout '+(name?name+' · ':'')+batchTotal(recipients)+' '+tokenSymbol()
+  +'<br><a href="'+link+'">'+link+'</a><br>'
+  +'<img alt="Merchant payment QR" width="160" height="160" style="margin-top:8px;border-radius:8px" src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data='+encodeURIComponent(link)+'">';
+ toast('Merchant QR ready','ok');};
 $('exportBatch').onclick=()=>{
  const csv='name,address,percent,amount\n'+recipients
   .map(r=>[r.name,r.address,r.percent,r.amount].join(',')).join('\n');
@@ -747,7 +880,7 @@ $('prepare').onclick=async()=>{
   toast('Private send submitted','ok');
   notifyDiscord('Veilpay order '+(order.orderId||'')+' submitted. Tx https://bscscan.com/tx/'+txHash).catch(()=>{});
   const hist=JSON.parse(localStorage.getItem('veilpayOrders')||'[]');
-  hist.push({time:new Date().toISOString(),orderId:order.orderId||txHash,total,status:'submitted '+txHash});
+  hist.push({time:new Date().toISOString(),orderId:order.orderId||txHash,total,token:tokenSymbol(),status:'submitted '+txHash});
   localStorage.setItem('veilpayOrders',JSON.stringify(hist));renderHistory();
   if(order.orderId){const poll=setInterval(async()=>{
    try{const q='sessionId='+session.sessionId+'&nonce='+crypto.randomUUID();
@@ -765,7 +898,12 @@ $('prepare').onclick=async()=>{
   toast('Hinkal step stopped, no funds moved','err');$('status').textContent='Hinkal step stopped: '+e.message+'. Batch is intact, no funds moved. Check wallet network is BNB Chain and try again.';
  }
 };
-recipients=applyPercentages(recipients,Number($('cap').value||0));recipients=applyPercentages(recipients,Number($('cap').value||0));render();renderHistory();
+recipients=applyPercentages(recipients,Number($('cap').value||0));recipients=applyPercentages(recipients,Number($('cap').value||0));render();renderHistory();renderTemplates();renderAddressBook();renderQuorum();renderSchedule();
+{const q=new URLSearchParams(location.search);
+ if(q.has('pay')){const amt=Number(q.get('pay'))||0;$('cap').value=Math.min(100,amt);
+  recipients=[{name:q.get('merchant')||'Merchant',address:'',amount:amt,percent:100}];
+  recipients=applyPercentages(recipients,Number($('cap').value||0));render();
+  toast('Merchant checkout: '+amt+' '+(q.get('token')||''));}}
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 if(!reduced&&window.Lenis){const lenis=new Lenis({lerp:.08});const raf=t=>{lenis.raf(t);requestAnimationFrame(raf)};requestAnimationFrame(raf);}
 if(!reduced&&window.gsap){gsap.registerPlugin(ScrollTrigger);

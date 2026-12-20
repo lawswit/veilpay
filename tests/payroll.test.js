@@ -52,3 +52,13 @@ test('encrypted export and import roundtrip',async()=>{
  assert.equal(await importEncryptedKey(json,'correct horse battery'),key);
  await assert.rejects(()=>importEncryptedKey(json,'wrong passphrase'));
 });
+import {simulateBatch,privateReceipts,quorumStatus,nextSchedule,scheduleDue,filterHistory,historyStats,merchantCheckoutLink,parseMerchantParams,taxProof,validateDiscordWebhook,encryptBatch,decryptBatch} from '../src/lib/features.js';
+test('simulation ok and warnings',()=>{const s=simulateBatch([{name:'A',address:A,amount:40},{name:'B',address:B,amount:60}],{cap:100});assert.equal(s.ok,true);assert.equal(s.total,100);assert.equal(s.allowanceNeeded,100);assert.equal(s.perRecipient[0].share,40);});
+test('private receipts are per recipient only',()=>{const r=privateReceipts([{name:'A',address:A,amount:40},{name:'B',address:B,amount:60}]);assert.equal(r.length,2);assert.ok(!JSON.stringify(r[0]).includes(B));assert.ok(r[0].receiptId.startsWith('vp-'));});
+test('quorum needs unique approvers',()=>{assert.equal(quorumStatus([{address:A},{address:A}],2).met,false);assert.equal(quorumStatus([{address:A},{address:B}],2).met,true);});
+test('schedule weekly monthly due',()=>{assert.equal(nextSchedule('2026-12-21T00:00:00Z','weekly'),'2026-12-28T00:00:00.000Z');assert.equal(scheduleDue({nextRun:'2026-12-20T00:00:00Z'},new Date('2026-12-21')),true);assert.equal(nextSchedule('2026-12-21','once'),null);});
+test('history filter and stats by token',()=>{const o=[{token:'USDT',total:10},{token:'BNB',total:1},{token:'USDT',total:5}];assert.equal(filterHistory(o,'USDT').length,2);assert.equal(historyStats(o).byToken.USDT.total,15);});
+test('merchant link roundtrip',()=>{const l=merchantCheckoutLink('https://x.io','/veilpay/',{amount:25,token:'USDT',merchant:'Shop'});const p=parseMerchantParams(new URL(l).search);assert.deepEqual(p,{amount:25,token:'USDT',merchant:'Shop'});});
+test('tax proof withholds addresses',()=>{const t=taxProof([{name:'A',address:A,amount:40}]);assert.equal(t.total,40);assert.ok(!JSON.stringify(t).includes(A));});
+test('discord webhook validation',()=>{assert.equal(validateDiscordWebhook('https://discord.com/api/webhooks/1/abc'),true);assert.equal(validateDiscordWebhook('https://evil.example/api/webhooks/1/abc'),false);});
+test('encrypted batch password roundtrip',async()=>{const data=[{name:'A',address:A,amount:1}];const enc=await encryptBatch(data,'correct horse');assert.ok(!enc.includes(A));assert.deepEqual(await decryptBatch(enc,'correct horse'),data);await assert.rejects(()=>decryptBatch(enc,'wrong password'));});
