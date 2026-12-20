@@ -88,7 +88,8 @@ document.getElementById('toasts').appendChild(t);
 setTimeout(()=>{t.classList.add('out');setTimeout(()=>t.remove(),320);},4200);};
 import {validateBatch,batchTotal,privacyReport,budgetGuard,applyPercentages,equalSplit,percentageReport} from './payroll.js?v=20261221';
 import {createSession,preparePrivateSend,buildPrivateSendBody,pollOrder} from './hinkal.js?v=20261221';
-import {createConfig,connect,injected,signMessage,getBalance,readContract,http} from 'https://esm.sh/@wagmi/core@2';
+import {createConfig,connect,signMessage,getBalance,readContract,http} from 'https://esm.sh/@wagmi/core@2';
+import {injected} from 'https://esm.sh/@wagmi/connectors@5';
 import {bsc} from 'https://esm.sh/@wagmi/core@2/chains';
 const wagmiConfig=createConfig({chains:[bsc],connectors:[injected()],
  transports:{[bsc.id]:http()}});
