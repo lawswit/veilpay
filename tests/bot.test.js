@@ -506,3 +506,34 @@ test('private pay auto-sends multi-recipient + template, txhash in history',asyn
  const noWallet=await handlePayAsync(store,'nobody',{token:'USDT',recipient:A,amount:1},fetchFn);
  assert.equal(noWallet.ok,false);assert.match(noWallet.message,/No wallet yet/);
 });
+
+import {_resetInteractionGuards} from '../bot/interactions.js';
+test('modal pay submit acks type5 deferred, dedupe + double-click lock',async()=>{
+ _resetInteractionGuards();
+ const store=createStore(null);const calls=[];
+ const fetchFn=async(url,opts)=>{calls.push({url,opts});return {ok:true,status:200};};
+ const modal={type:5,id:'int-1',user:{id:'m1'},application_id:'app1',token:'tok1',
+  message:{id:'src1'},data:{custom_id:'veilpay:modal:pay',components:[
+   {components:[{custom_id:'token',value:'USDT'}]},
+   {components:[{custom_id:'recipient',value:A}]},
+   {components:[{custom_id:'amount',value:'1'}]}]}};
+ const res=await handleInteraction(store,modal,fetchFn);
+ assert.equal(res.type,5,'modal slow ack must be type5, not type6');
+ assert.equal(res.data.flags,64,'ephemeral');
+ // Same interaction redelivered: acked, not executed again.
+ const dup=await handleInteraction(store,modal,fetchFn);
+ assert.equal(dup.type,5);
+ // Double-click: new interaction, same user+command while in flight.
+ const again=await handleInteraction(store,{...modal,id:'int-2'},fetchFn);
+ assert.equal(again.type,4);
+ assert.match(JSON.stringify(again.data),/Still processing/);
+ await new Promise(r=>setTimeout(r,50));
+ assert.equal(calls.length,1,'exactly one followup edit, one execution');
+ assert.match(calls[0].opts.body,/No wallet yet/);
+ // Lock released after completion: next tap runs again.
+ const after=await handleInteraction(store,{...modal,id:'int-3'},fetchFn);
+ assert.equal(after.type,5);
+ await new Promise(r=>setTimeout(r,50));
+ assert.equal(calls.length,2);
+ _resetInteractionGuards();
+});

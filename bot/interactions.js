@@ -128,6 +128,41 @@ const SLOW = new Set(['pay','template-use','wallet-add-token','status','pay-tx',
   'wallet-import','wallet-balance','wallet-send','wallet-history',
   'wallet-batch','wallet-swap','gas','price','schedule-execute']);
 export const isSlow = c => SLOW.has(c);
+
+// Dedupe + double-click lock. Discord can redeliver an interaction,
+// and an impatient double-tap creates two interactions: without this
+// a private payment could execute twice. Same interaction id is
+// acked without re-running; a second tap of a mutating command while
+// the first is still in flight gets a "still processing" ephemeral.
+const seenInteractions = new Map(); // id -> timestamp
+const inFlight = new Map(); // userId:command -> timestamp
+const LOCKED = new Set(['pay','template-use','wallet-send','wallet-batch',
+  'wallet-swap','schedule-execute','wallet-generate','wallet-import',
+  'wallet-delete','wallet-add-token','pay-tx','alerts-set','alerts-test']);
+export function _resetInteractionGuards() {
+  seenInteractions.clear(); inFlight.clear();
+}
+function isDuplicate(interaction) {
+  const id = interaction.id;
+  if (!id) return false;
+  const now = Date.now();
+  for (const [k, t] of seenInteractions)
+    if (now - t > 15 * 60 * 1000) seenInteractions.delete(k);
+  if (seenInteractions.has(id)) return true;
+  seenInteractions.set(id, now);
+  return false;
+}
+const busyMessage = () => message(resultScreen('⏳ Still processing',
+  'Your previous tap is still running. Wait for it to finish, do not tap again.'));
+function acquireLock(userId, command) {
+  if (!LOCKED.has(command)) return true;
+  const key = userId + ':' + command;
+  if (inFlight.has(key)) return false;
+  inFlight.set(key, Date.now());
+  return true;
+}
+const releaseLock = (userId, command) =>
+  inFlight.delete(userId + ':' + command);
 async function editOriginal(interaction, payload, fetchFn = fetch) {
   const url = `https://discord.com/api/v10/webhooks/${interaction.application_id}/${interaction.token}/messages/@original`;
   const r = await fetchFn(url, {method: 'PATCH',
@@ -145,7 +180,7 @@ function defer(store, interaction, command, userId, opt, fromMessage, fetchFn) {
       try { await editOriginal(interaction,
         resultScreen('⚠️ Something failed', 'Try again in a moment.'), fetchFn); }
       catch {}
-    }
+    } finally { releaseLock(userId, command); }
   });
   return fromMessage ? {type: 6} : {type: 5, data: {flags: EPHEMERAL}};
 }
@@ -160,6 +195,11 @@ export async function handleInteraction(store, interaction, fetchFn = fetch) {
   // PING: Discord endpoint verification.
   if (interaction.type === 1) return pong();
 
+  // Redelivered interaction: ack, never execute twice.
+  if (isDuplicate(interaction))
+    return interaction.type === 3 ? {type: 6}
+      : {type: 5, data: {flags: EPHEMERAL}};
+
   // Slash command.
   if (interaction.type === 2) {
     const sub = interaction.data?.options?.[0];
@@ -172,10 +212,13 @@ export async function handleInteraction(store, interaction, fetchFn = fetch) {
     for (const o of sub?.options || []) opt[o.name] = o.value;
     opt.agent = opt.agent || 'Agent';
     opt.cap = opt.cap ?? 100;
+    if (!acquireLock(userId, name)) return busyMessage();
     if (isSlow(name) && interaction.token && interaction.application_id)
       return defer(store, interaction, name, userId, opt, false, fetchFn);
-    const result = await runCommand(store, name, userId, opt);
-    return message(resultPayload(name, result));
+    try {
+      const result = await runCommand(store, name, userId, opt);
+      return message(resultPayload(name, result));
+    } finally { releaseLock(userId, name); }
   }
 
   // Button tap: update the same ephemeral message in place.
@@ -185,10 +228,13 @@ export async function handleInteraction(store, interaction, fetchFn = fetch) {
     if (action === 'modal') return modalResponse(MODALS[modal]());
     if (action === 'show')
       return update(section === 'menu' ? mainMenu() : sectionMenu(section, walletCtx(store, userId)));
+    if (!acquireLock(userId, command)) return busyMessage();
     if (isSlow(command) && interaction.token && interaction.application_id)
       return defer(store, interaction, command, userId, {}, true, fetchFn);
-    const result = await runCommand(store, command, userId);
-    return update(resultPayload(command, result));
+    try {
+      const result = await runCommand(store, command, userId);
+      return update(resultPayload(command, result));
+    } finally { releaseLock(userId, command); }
   }
 
   // Modal submit.
@@ -204,14 +250,18 @@ export async function handleInteraction(store, interaction, fetchFn = fetch) {
       opt[k] = Number.isFinite(v) ? v : (k === 'cap' ? 100 : NaN);
     }
     opt.agent = opt.agent || 'Agent';
+    if (!acquireLock(userId, command)) return busyMessage();
+    // Modal submit slow path MUST ack type 5 (deferred ephemeral
+    // message), never type 6: with type 6 Discord shows
+    // "didn't respond in time" for modal submits and the followup
+    // edit lands on the source message instead of a fresh result.
     if (isSlow(command) && interaction.token && interaction.application_id)
       return defer(store, interaction, command, userId, opt,
-        !!interaction.message, fetchFn);
-    const result = await runCommand(store, command, userId, opt);
-    // Modal opened from a button carries the message: update it.
-    return interaction.message
-      ? update(resultPayload(command, result))
-      : message(resultPayload(command, result));
+        false, fetchFn);
+    try {
+      const result = await runCommand(store, command, userId, opt);
+      return message(resultPayload(command, result));
+    } finally { releaseLock(userId, command); }
   }
 
   return message(resultScreen('⚠️ Unsupported', 'This interaction type is not handled yet.'));
