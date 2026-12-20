@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache">
 <title>Veilpay — Private Agent Treasury on BNB Chain</title>
 <meta name="description" content="Pay AI agents and contractors privately on BNB Chain with Hinkal. Competitors cannot read your cost structure.">
 <link rel="preconnect" href="https://cdn.jsdelivr.net"><link rel="preconnect" href="https://api.hinkal.io">
@@ -72,9 +72,9 @@ ul{line-height:1.9;color:var(--muted)}li b{color:var(--text)}
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/typed.js@2.1.0"></script>
 <script type="module">
-import {validateBatch,batchTotal,privacyReport,budgetGuard,applyPercentages,equalSplit,percentageReport} from './payroll.js';
-import {createSession,preparePrivateSend,buildPrivateSendBody,pollOrder} from './hinkal.js';
-import {normalizePrivateKey,exportEncryptedKey,importEncryptedKey,maskKey} from './keystore.js';
+import {validateBatch,batchTotal,privacyReport,budgetGuard,applyPercentages,equalSplit,percentageReport} from './payroll.js?v=20261221';
+import {createSession,preparePrivateSend,buildPrivateSendBody,pollOrder} from './hinkal.js?v=20261221';
+import {normalizePrivateKey,exportEncryptedKey,importEncryptedKey,maskKey} from './keystore.js?v=20261221';
 const $=id=>document.getElementById(id);
 let recipients=[{name:'Research Agent',address:'',amount:0,percent:40},{name:'Security Agent',address:'',amount:0,percent:60}];
 function render(){
