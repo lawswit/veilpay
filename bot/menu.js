@@ -103,9 +103,10 @@ const SECTIONS = {
       row(btn('run:wallet-balance', 'Balance', 1),
           btn('run:wallet-receive', 'Receive', 1),
           btn('modal:wallet-send', 'Send', 3)),
-      row(btn('modal:wallet-export', 'Export', 2),
-          btn('modal:wallet-delete', 'Delete', 4),
-          btn('menu', '⬅ Menu', 2)),
+      row(btn('modal:wallet-add-token', 'Add token', 2),
+          btn('modal:wallet-export', 'Export', 2),
+          btn('modal:wallet-delete', 'Delete', 4)),
+      row(btn('menu', '⬅ Menu', 2)),
     ],
   }) : screen({
     title: '👛 Wallet',
@@ -158,7 +159,7 @@ const modal = (id, title, fields) =>
 
 export const MODALS = {
   pay: () => modal('pay', 'New private payment', [
-    field('token', 'Token: BNB or USDT', { placeholder: 'USDT' }),
+    field('token', 'Token: BNB, USDT, USDC, WBNB, or 0x contract', { placeholder: 'USDT' }),
     field('recipient', 'Recipient wallet address', { placeholder: '0x…' }),
     field('amount', 'Amount', { placeholder: '10' }),
     field('agent', 'Agent or contractor name', { required: false, placeholder: 'Research Agent' }),
@@ -196,7 +197,7 @@ export const MODALS = {
     field('number', 'Wallet number (see Wallets)', { placeholder: '1' }),
   ]),
   'wallet-batch': () => modal('wallet-batch', 'Batch pay', [
-    field('token', 'Token: BNB or USDT', { placeholder: 'USDT' }),
+    field('token', 'Token: BNB, USDT, USDC, WBNB, or 0x contract', { placeholder: 'USDT' }),
     field('total', 'Total amount', { placeholder: '100' }),
     field('recipients', 'Name,0xAddress,percent; ...', { style: 2, maxLength: 1000 }),
   ]),
@@ -218,7 +219,7 @@ export const MODALS = {
     field('target', 'Target USD (blank = check now)', { required: false, placeholder: '900' }),
   ]),
   'schedule-add': () => modal('schedule-add', 'Schedule payment', [
-    field('token', 'Token: BNB or USDT', { placeholder: 'USDT' }),
+    field('token', 'Token: BNB, USDT, USDC, WBNB, or 0x contract', { placeholder: 'USDT' }),
     field('to', 'Recipient address', { placeholder: '0x…' }),
     field('amount', 'Amount', { placeholder: '10' }),
     field('date', 'Date YYYY-MM-DD', { placeholder: '2026-12-25' }),
@@ -230,8 +231,11 @@ export const MODALS = {
     field('name', 'Wallet name', { required: false, placeholder: 'Imported' }),
     field('key', 'Private key', { style: 2, maxLength: 100 }),
   ]),
-  'wallet-send': () => modal('wallet-send', 'Send BNB or USDT', [
-    field('token', 'Token: BNB or USDT', { placeholder: 'USDT' }),
+  'wallet-add-token': () => modal('wallet-add-token', 'Add custom token', [
+    field('contract', 'BEP20 contract address', { placeholder: '0x…' }),
+  ]),
+  'wallet-send': () => modal('wallet-send', 'Send token', [
+    field('token', 'Token: BNB, USDT, USDC, WBNB, or 0x contract', { placeholder: 'USDT' }),
     field('to', 'Recipient address', { placeholder: '0x…' }),
     field('amount', 'Amount', { placeholder: '0.01' }),
   ]),
@@ -275,7 +279,7 @@ export const COMMAND_SECTION = {
   'alerts-status': 'alerts', 'alerts-off': 'alerts',
   wallet: 'wallet', 'wallet-generate': 'wallet', 'wallet-import': 'wallet',
   'wallet-balance': 'wallet', 'wallet-send': 'wallet',
-  'wallet-export': 'wallet', 'wallet-delete': 'wallet',
+  'wallet-export': 'wallet', 'wallet-delete': 'wallet', 'wallet-add-token': 'wallet',
   'wallet-list': 'wallet', 'wallet-switch': 'wallet',
   'wallet-receive': 'wallet', 'wallet-history': 'wallet',
   'wallet-batch': 'wallet', 'wallet-swap': 'wallet',

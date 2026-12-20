@@ -9,7 +9,7 @@
 import {Client,GatewayIntentBits,REST,Routes} from 'discord.js';
 import {createStore} from './store.js';
 import {
- commands,handlePay,handlePayHistory,handlePayAttachTx,handlePrivacy,handleWallet,handleTrack,handleStatus,
+ commands,handlePay,handlePayAsync,handlePayHistory,handlePayAttachTx,handlePrivacy,handleWallet,handleTrack,handleStatus,
  handleTemplateSave,handleTemplateList,handleTemplateShow,handleTemplateUse,
  handleTemplateDelete,handleAlertsSet,handleAlertsTest,handleAlertsStatus,handleWalletGenerate,handleWalletImport,handleWalletBalance,handleWalletExport,handleWalletDelete,handleWalletSend,
  handleAlertsOff
@@ -44,14 +44,14 @@ const TITLES={
  'template-show':'🗂️ Template','template-use':'🗂️ Template simulation',
  'template-delete':'🗂️ Template deleted','alerts-set':'🔔 Alerts set',
  'alerts-test':'🔔 Test alert','alerts-status':'🔔 Alert status',
- 'alerts-off':'🔔 Alerts off',privacy:'🛡️ Privacy',wallet:'👛 Wallet','wallet-generate':'👛 Wallet created','wallet-import':'👛 Wallet imported','wallet-balance':'👛 Balance','wallet-send':'👛 Sent','wallet-export':'👛 Export','wallet-delete':'👛 Deleted'
+ 'alerts-off':'🔔 Alerts off',privacy:'🛡️ Privacy',wallet:'👛 Wallet','wallet-generate':'👛 Wallet created','wallet-import':'👛 Wallet imported','wallet-balance':'👛 Balance','wallet-send':'👛 Sent','wallet-export':'👛 Export','wallet-delete':'👛 Deleted','wallet-add-token':'🪙 Token added'
 };
 
 // One dispatcher for slash, button, and modal paths so behaviour and
 // per-user isolation are identical however the user navigates.
 async function runCommand(command,userId,opt={}){
   switch(command){
-    case 'pay': return handlePay(store,userId,opt);
+    case 'pay': return handlePayAsync(store,userId,opt);
     case 'pay-history': return handlePayHistory(store,userId);
     case 'pay-tx': return handlePayAttachTx(store,userId,opt);
     case 'privacy': return handlePrivacy();
@@ -60,6 +60,7 @@ async function runCommand(command,userId,opt={}){
     case 'wallet-import': return handleWalletImport(store,userId,opt);
     case 'wallet-balance': return handleWalletBalance(store,userId);
     case 'wallet-send': return handleWalletSend(store,userId,opt);
+    case 'wallet-add-token': return handleWalletAddToken(store,userId,opt);
     case 'wallet-export': return handleWalletExport(store,userId,opt);
     case 'wallet-delete': return handleWalletDelete(store,userId,opt);
     case 'track': return handleTrack(store,userId,opt);
@@ -118,7 +119,7 @@ client.on('interactionCreate',async interaction=>{
         order:interaction.options.getString('order'),
         tx:interaction.options.getString('tx')||'',
         token:interaction.options.getString('token')||'',
-        name:interaction.options.getString('name'),
+        name:interaction.options.getString('name'),contract:interaction.options.getString('contract')||'',
         recipients:interaction.options.getString('recipients'),
         cap:interaction.options.getNumber('cap')??100,
         webhook:interaction.options.getString('webhook'),
@@ -157,7 +158,7 @@ client.on('interactionCreate',async interaction=>{
       const opt={
         recipient:get('recipient'),amount:command==='wallet-send'?get('amount'):num('amount'),
         agent:get('agent')||'Agent',order:get('order'),tx:get('tx'),
-        token:get('token'),name:get('name'),recipients:get('recipients'),
+        token:get('token'),name:get('name'),recipients:get('recipients'),contract:get('contract'),
         cap:num('cap')??100,webhook:get('webhook'),wallet:get('wallet'),confirm:get('confirm'),key:get('key'),to:get('to'),name:get('name'),number:get('number'),total:get('total'),direction:get('direction'),whitelist:get('whitelist'),dailyLimit:get('dailyLimit'),backup:get('backup'),target:get('target'),date:get('date'),recipients:get('recipients')
       };
       if(command==='pay'&&opt.amount===null)

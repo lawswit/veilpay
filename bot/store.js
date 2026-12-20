@@ -28,6 +28,7 @@ export function createStore(file){
     if(!u.payments)u.payments=[];
     if(!u.schedules)u.schedules=[];
     if(!u.settings)u.settings={whitelist:[],dailyLimit:null};
+    if(!u.customTokens)u.customTokens=[];
     return u;
   }
   return {
@@ -65,6 +66,11 @@ export function createStore(file){
     addSchedule(id,item){user(id).schedules.push(item);save();},
     listSchedules(id){return user(id).schedules;},
     deleteSchedule(id,index){const u=user(id);if(!u.schedules[index])return false;u.schedules.splice(index,1);save();return true;},
+    listCustomTokens(id){return user(id).customTokens;},
+    addCustomToken(id,token){const u=user(id);
+      const i=u.customTokens.findIndex(t=>t.address.toLowerCase()===token.address.toLowerCase());
+      if(i>=0)u.customTokens[i]=token;else u.customTokens.push(token);
+      u.customTokens=u.customTokens.slice(0,20);save();return token;},
     setPriceAlert(id,alert){user(id).priceAlert=alert;save();},
     getPriceAlert(id){return user(id).priceAlert||null;}
   };

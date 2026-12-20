@@ -4,8 +4,9 @@
 // index.js so payroll details stay out of public channels.
 import {validateBatch,batchTotal,privacyReport} from '../src/lib/payroll.js';
 import {validateDiscordWebhook} from '../src/lib/features.js';
-import {walletHelp,handleWalletGenerate,handleWalletImport,handleWalletBalance,handleWalletExport,handleWalletDelete,handleWalletSend,handleWalletList,handleWalletSwitch,handleWalletReceive,handleWalletHistory,handleGas,handleWalletSettings,handleWalletBackup,handleWalletRestore,handleWalletBatch,handleWalletSwap,handlePriceAlert,handleScheduleAdd,handleScheduleList,handleScheduleExecute} from './wallet.js';
-export {handleWalletGenerate,handleWalletImport,handleWalletBalance,handleWalletExport,handleWalletDelete,handleWalletSend,handleWalletList,handleWalletSwitch,handleWalletReceive,handleWalletHistory,handleGas,handleWalletSettings,handleWalletBackup,handleWalletRestore,handleWalletBatch,handleWalletSwap,handlePriceAlert,handleScheduleAdd,handleScheduleList,handleScheduleExecute};
+import {walletHelp,handleWalletGenerate,handleWalletImport,handleWalletBalance,handleWalletExport,handleWalletDelete,handleWalletSend,handleWalletList,handleWalletSwitch,handleWalletReceive,handleWalletHistory,handleGas,handleWalletSettings,handleWalletBackup,handleWalletRestore,handleWalletBatch,handleWalletSwap,handlePriceAlert,handleScheduleAdd,handleScheduleList,handleScheduleExecute,handleWalletAddToken} from './wallet.js';
+import {presetToken,resolveToken,PRESET_SYMBOLS} from './tokens.js';
+export {handleWalletGenerate,handleWalletImport,handleWalletBalance,handleWalletExport,handleWalletDelete,handleWalletSend,handleWalletList,handleWalletSwitch,handleWalletReceive,handleWalletHistory,handleGas,handleWalletSettings,handleWalletBackup,handleWalletRestore,handleWalletBatch,handleWalletSwap,handlePriceAlert,handleScheduleAdd,handleScheduleList,handleScheduleExecute,handleWalletAddToken};
 import {parseTemplateRecipients,validateTemplate,templateToCsv,useTemplate,formatTemplate} from './templates.js';
 import {isOrderId,isTxHash,txStatus,formatOrder} from './orders.js';
 import {connectedMessage,orderAlertMessage,sendWebhook,maskWebhook,truncateAddress} from './alerts.js';
@@ -18,7 +19,8 @@ export const commands=[
    {name:'menu',description:'Open the Veilpay button menu',type:1},
    {name:'help',description:'How to use the Veilpay bot',type:1},
    {name:'pay',description:'Prepare a private payroll batch',type:1,options:[
-    {name:'token',description:'Token to pay with',type:3,required:true,choices:[{name:'BNB',value:'BNB'},{name:'USDT',value:'USDT'}]},
+    {name:'token',description:'Token to pay with',type:3,required:true,choices:[{name:'BNB',value:'BNB'},{name:'USDT',value:'USDT'},{name:'USDC',value:'USDC'},{name:'WBNB',value:'WBNB'},{name:'Custom contract',value:'CUSTOM'}]},
+    {name:'contract',description:'Custom BEP20 contract address (token=Custom)',type:3,required:false},
     {name:'recipient',description:'Recipient wallet address',type:3,required:true},
     {name:'amount',description:'Amount to pay',type:10,required:true},
     {name:'agent',description:'Agent or contractor name',type:3,required:false}]},
@@ -53,36 +55,63 @@ export const commands=[
    {name:'alerts-off',description:'Remove your alert webhook',type:1},
    {name:'privacy',description:'Show what stays private',type:1},
    {name:'wallet',description:'Your bot wallet: buttons for everything',type:1},
-   {name:'wallet-balance',description:'Show BNB and USDT balance',type:1},
+   {name:'wallet-balance',description:'Show BNB, USDT, USDC, WBNB and custom balance',type:1},
+   {name:'wallet-add-token',description:'Add custom BEP20 token by contract',type:1,options:[
+    {name:'contract',description:'BEP20 contract address',type:3,required:true}]},
    {name:'wallet-list',description:'List your wallets',type:1},
    {name:'wallet-receive',description:'Receive address and QR',type:1},
    {name:'wallet-history',description:'Recent transactions',type:1},
-   {name:'gas',description:'Gas and BNB price',type:1},
-   {name:'price',description:'BNB price alert',type:1},
    {name:'schedule-list',description:'List scheduled payments',type:1}
   ]}];
 
 export function handlePay(store,userId,opt){
  // Back-compat: handlePay({recipient,...}) without store.
  if(opt===undefined){opt=store;store=null;userId=null;}
- const {recipient,amount,agent='Agent',token='USDT'}=opt||{};
- const symbol=String(token||'USDT').trim().toUpperCase();
- if(!['BNB','USDT'].includes(symbol))
-  return {ok:false,message:'Token must be BNB or USDT.'};
+ const {recipient,amount,agent='Agent',token='USDT',tokenMeta=null}=opt||{};
+ const symbol=String(tokenMeta?.symbol||token||'USDT').trim().toUpperCase();
+ if(!tokenMeta&&!presetToken(symbol))
+  return {ok:false,message:`Token must be ${PRESET_SYMBOLS.join(', ')}, or a custom 0x contract address.`};
  const batch=[{name:agent,address:recipient,amount}];
  const errors=validateBatch(batch);
  if(errors.length)return {ok:false,message:errors.join('\n')};
  let number=null;
  if(store&&userId&&store.addPayment){
-  store.addPayment(userId,{token:symbol,amount:batchTotal(batch),to:recipient,
+  store.addPayment(userId,{token:symbol,tokenAddress:tokenMeta?.address||presetToken(symbol)?.address||null,
+   tokenName:tokenMeta?.name||null,decimals:tokenMeta?.decimals??18,
+   amount:batchTotal(batch),to:recipient,
    agent,status:'prepared',txHash:null,at:new Date().toISOString()});
   number=1; // newest first
  }
+ const detected=tokenMeta?.custom?
+  `Token detected: ${tokenMeta.symbol} (${tokenMeta.name}), decimals ${tokenMeta.decimals}`+
+  (tokenMeta.balanceText?`, balance ${tokenMeta.balanceText}`:'')+'.\n':'';
  return {ok:true,batch,total:batchTotal(batch),token:symbol,number,
-  message:`Private payment prepared for ${agent}. Total ${batchTotal(batch)} ${symbol}.`+
+  message:detected+`Private payment prepared for ${agent}. Total ${batchTotal(batch)} ${symbol}.`+
    (number?` Saved to History as payment #${number}.`:'')+
    `\nNext: sign the deposit in the Veilpay app: ${APP_URL}`+
    `\nAfter signing, tap Pay → Add tx hash so it moves from prepared to submitted/completed with a BscScan link. It will not stay stuck as prepared.`};
+}
+
+// Payment entry used by Discord: presets pass through, custom
+// contract is fetched first (name/symbol/decimals/balance), saved to
+// the user's token list, then the payment is prepared.
+export async function handlePayAsync(store,userId,opt,fetchFn=fetch){
+ const input=String(opt?.contract||'').trim()||
+  (String(opt?.token||'').trim().toUpperCase()==='CUSTOM'?'':opt?.token);
+ if(!input)return {ok:false,message:'Custom token: paste the BEP20 contract address.'};
+ let meta;
+ const owner=store?.getWallet?.(userId)?.address;
+ try{meta=await resolveToken(fetchFn,input,owner);}
+ catch(e){return {ok:false,message:e.message};}
+ if(meta.custom){
+  if(store?.addCustomToken&&userId)store.addCustomToken(userId,
+   {symbol:meta.symbol,name:meta.name,address:meta.address,decimals:meta.decimals});
+  if(meta.balance!==undefined){
+   const {formatUnits}=await import('./evm.js');
+   meta={...meta,balanceText:`${formatUnits(meta.balance,meta.decimals)} ${meta.symbol}`};
+  }
+ }
+ return handlePay(store,userId,{...opt,token:meta.symbol,tokenMeta:meta});
 }
 
 const bscLink=hash=>`[View on BscScan](https://bscscan.com/tx/${hash})`;

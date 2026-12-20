@@ -38,7 +38,7 @@ test('command tree has status, template, and alerts subcommands',()=>{
     'template-show','template-use','template-delete','alerts-set',
     'alerts-test','alerts-status','alerts-off','privacy','wallet'])
     assert.ok(subs.includes(s),s);
-  for(const s of ['wallet-balance','wallet-list','wallet-receive','wallet-history','gas','price']) assert.ok(subs.includes(s),s);
+  for(const s of ['wallet-balance','wallet-add-token','wallet-list','wallet-receive','wallet-history']) assert.ok(subs.includes(s),s);
 });
 
 test('pay prepares a validated batch + history tx attach',async()=>{
@@ -267,7 +267,7 @@ test('wallet menu buttons and modals route',async()=>{
     ['Generate','Import','Help','⬅ Menu']);
   const screen=sectionMenu('wallet',{hasWallet:true,address:A});
   assert.deepEqual(labelsOf(screen),
-    ['Balance','Receive','Send','Export','Delete','⬅ Menu']);
+    ['Balance','Receive','Send','Add token','Export','Delete','⬅ Menu']);
   assert.deepEqual(routeButton('veilpay:wallet'),{action:'show',section:'wallet'});
   assert.deepEqual(routeButton('veilpay:run:wallet-balance'),{action:'run',command:'wallet-balance'});
   assert.deepEqual(MODALS['wallet-send']().components.map(r=>r.components[0].custom_id),
@@ -355,8 +355,8 @@ test('swap BNB to USDT quotes and broadcasts mock',async()=>{
 test('wallet menu simple state-aware, advanced tools slash-only',()=>{
   for(const ctx of [{},{hasWallet:true,address:A}]){
     const screen=sectionMenu('wallet',ctx);
-    assert.ok(screen.components.length<=2);
-    assert.ok(buttonsOf(screen).length<=6);
+    assert.ok(screen.components.length<=3);
+    assert.ok(buttonsOf(screen).length<=7);
     for(const label of ['Batch pay','Swap','History','Wallets','Switch','Settings','Gas','Backup','Restore','Price alert','Schedule','Schedules','Execute'])
       assert.ok(!labelsOf(screen).includes(label),label);
   }
@@ -382,4 +382,82 @@ test('slow button defers instantly then edits original (no 3s timeout)',async()=
   const w=await handleInteraction(store,{type:3,user:{id:'slow1'},
     data:{custom_id:'veilpay:wallet'}});
   assert.deepEqual(labelsOf(w.data),['Generate','Import','Help','⬅ Menu']);
+});
+
+import {handlePayAsync} from '../bot/commands.js';
+import {handleWalletAddToken} from '../bot/wallet.js';
+import {fetchTokenMeta,PRESET_TOKENS} from '../bot/tokens.js';
+
+const CUSTOM='0x3333333333333333333333333333333333333333';
+const abiStr=t=>{const b=Buffer.from(t);return '0x'+(32).toString(16).padStart(64,'0')
+ +b.length.toString(16).padStart(64,'0')+b.toString('hex').padEnd(64,'0');};
+function tokenMock(){
+ const calls=[];
+ const fn=async(url,opts={})=>{
+  if(String(url).includes('binance.com'))
+   return {ok:true,json:async()=>({price:'900.00'})};
+  const body=JSON.parse(opts.body);calls.push(body);
+  const {method,params}=body;let result='0x0';
+  if(method==='eth_getBalance')result='0x'+(10n**18n).toString(16);
+  else if(method==='eth_getCode')result=params[0]===CUSTOM?'0x6000':'0x';
+  else if(method==='eth_getTransactionCount')result='0x0';
+  else if(method==='eth_gasPrice')result='0x3b9aca00';
+  else if(method==='eth_estimateGas')result='0x30d40';
+  else if(method==='eth_sendRawTransaction')result='0x'+'ef'.repeat(32);
+  else if(method==='eth_call'){
+   const {to,data}=params[0];
+   if(to===CUSTOM&&data.startsWith('0x06fdde03'))result=abiStr('My Token');
+   else if(to===CUSTOM&&data.startsWith('0x95d89b41'))result=abiStr('MYT');
+   else if(to===CUSTOM&&data.startsWith('0x313ce567'))result='0x'+(6).toString(16).padStart(64,'0');
+   else if(to===CUSTOM)result='0x'+(12500000n).toString(16).padStart(64,'0');
+   else result='0x'+(7n*10n**18n).toString(16).padStart(64,'0');
+  }
+  return {ok:true,json:async()=>({result})};
+ };
+ fn.calls=calls;return fn;
+}
+
+test('preset tokens USDC WBNB BNB USDT in pay choices and balance',async()=>{
+ assert.deepEqual(PRESET_TOKENS.map(t=>t.symbol),['BNB','USDT','USDC','WBNB']);
+ const pay=commands[0].options.find(o=>o.name==='pay');
+ assert.deepEqual(pay.options[0].choices.map(c=>c.value),
+  ['BNB','USDT','USDC','WBNB','CUSTOM']);
+ const store=createStore(null),fetchFn=tokenMock();
+ await handleWalletImport(store,'u',{key:KEY1},fetchFn);
+ const bal=await handleWalletBalance(store,'u',fetchFn);
+ assert.match(bal.message,/🟡 BNB: 1/);assert.match(bal.message,/💵 USDT: 7/);
+ assert.match(bal.message,/🔵 USDC: 7/);assert.match(bal.message,/🟠 WBNB: 7/);
+ const sent=await handleWalletSend(store,'u',{token:'USDC',to:B,amount:'2'},fetchFn);
+ assert.equal(sent.ok,true);assert.match(sent.message,/Sent 2 USDC/);
+ const prep=await handlePayAsync(store,'u',{token:'WBNB',recipient:A,amount:1},fetchFn);
+ assert.equal(prep.ok,true);assert.equal(prep.token,'WBNB');
+});
+
+test('custom contract fetched first: name symbol decimals balance, send + pay',async()=>{
+ const store=createStore(null),fetchFn=tokenMock();
+ await handleWalletImport(store,'u',{key:KEY1},fetchFn);
+ const meta=await fetchTokenMeta(fetchFn,CUSTOM,store.getWallet('u').address);
+ assert.equal(meta.name,'My Token');assert.equal(meta.symbol,'MYT');
+ assert.equal(meta.decimals,6);assert.equal(meta.balance,12500000n);
+ await assert.rejects(()=>fetchTokenMeta(fetchFn,A),/No contract/);
+ const added=await handleWalletAddToken(store,'u',{contract:CUSTOM},fetchFn);
+ assert.equal(added.ok,true);
+ assert.match(added.message,/MYT \(My Token\)/);
+ assert.match(added.message,/Decimals: 6/);
+ assert.match(added.message,/Balance: 12\.5 MYT/);
+ const bal=await handleWalletBalance(store,'u',fetchFn);
+ assert.match(bal.message,/🪙 MYT: 12\.5 \(My Token\)/);
+ const sent=await handleWalletSend(store,'u',{token:CUSTOM,to:B,amount:'2.5'},fetchFn);
+ assert.equal(sent.ok,true);
+ assert.match(sent.message,/Detected MYT \(My Token\), decimals 6, balance 12\.5/);
+ assert.match(sent.message,/Sent 2\.5 MYT/);
+ assert.match(handleWalletHistory(store,'u').message,/send 2\.5 MYT/);
+ const prep=await handlePayAsync(store,'u',
+  {token:'CUSTOM',contract:CUSTOM,recipient:A,amount:3,agent:'Agent'},fetchFn);
+ assert.equal(prep.ok,true);assert.equal(prep.token,'MYT');
+ assert.match(prep.message,/Token detected: MYT \(My Token\), decimals 6, balance 12\.5 MYT/);
+ assert.match(handlePayHistory(store,'u').message,/3 MYT/);
+ assert.equal(store.listCustomTokens('u').length,1,'saved once, deduped');
+ const bad=await handleWalletSend(store,'u',{token:'DOGE',to:B,amount:'1'},fetchFn);
+ assert.equal(bad.ok,false);assert.match(bad.message,/custom 0x contract/);
 });

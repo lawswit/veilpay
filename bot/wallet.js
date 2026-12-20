@@ -13,6 +13,8 @@ import {createCipheriv,createDecipheriv,randomBytes,scryptSync} from 'node:crypt
 import {existsSync,readFileSync,writeFileSync} from 'node:fs';
 import {addressFromKey,formatUnits,generatePrivateKey,parsePrivateKey,parseUnits,signLegacyTx} from './evm.js';
 import {BSC_RPC} from './orders.js';
+import {PRESET_TOKENS,presetToken,resolveToken,fetchTokenMeta,balanceOfData,isCustomTokenInput} from './tokens.js';
+export {PRESET_TOKENS,fetchTokenMeta,resolveToken} from './tokens.js';
 
 export const USDT='0x55d398326f99059fF775485246999027B3197955';
 const ADDRESS=/^0x[0-9a-fA-F]{40}$/;
@@ -69,11 +71,27 @@ async function rpc(fetchFn,method,params){
  return j.result;
 }
 export async function balances(fetchFn,address){
- const [bnb,usdt]=await Promise.all([
+ const erc=PRESET_TOKENS.filter(t=>!t.native);
+ const [bnb,...raw]=await Promise.all([
   rpc(fetchFn,'eth_getBalance',[address,'latest']),
-  rpc(fetchFn,'eth_call',[{to:USDT,data:'0x70a08231'+address.slice(2).toLowerCase().padStart(64,'0')},'latest'])
+  ...erc.map(t=>rpc(fetchFn,'eth_call',[{to:t.address,data:balanceOfData(address)},'latest']))
  ]);
- return {bnb:BigInt(bnb),usdt:BigInt(usdt||'0x0')};
+ const out={bnb:BigInt(bnb)};
+ erc.forEach((t,i)=>{out[t.symbol.toLowerCase()]=BigInt(raw[i]||'0x0');});
+ return out;
+}
+async function customBalanceLines(store,userId,fetchFn,address){
+ if(!store||!userId||!store.listCustomTokens)return [];
+ const lines=[];
+ for(const t of store.listCustomTokens(userId)){
+  try{
+   const meta=await fetchTokenMeta(fetchFn,t.address,address);
+   if(store.addCustomToken)store.addCustomToken(userId,
+    {symbol:meta.symbol,name:meta.name,address:meta.address,decimals:meta.decimals});
+   lines.push(`🪙 ${meta.symbol}: ${formatUnits(meta.balance,meta.decimals)} (${meta.name})`);
+  }catch{lines.push(`🪙 ${t.symbol}: balance unavailable`);}
+ }
+ return lines;
 }
 async function bnbPrice(fetchFn){
  try{
@@ -81,18 +99,38 @@ async function bnbPrice(fetchFn){
   const v=Number(j.price);return v>0?v:null;
  }catch{return null;}
 }
-function balanceText(address,b,price){
- const empty=b.bnb===0n&&b.usdt===0n;
- const usd=price?Number(formatUnits(b.bnb))*price+Number(formatUnits(b.usdt)):null;
- return `Wallet: \`${address}\`\n🟡 BNB: ${formatUnits(b.bnb)}`+
-  (price?` (~$${(Number(formatUnits(b.bnb))*price).toFixed(2)})`:'')+
-  `\n💵 USDT: ${formatUnits(b.usdt)}`+
+function balanceText(address,b,price,customLines=[]){
+ const empty=PRESET_TOKENS.every(t=>b[t.symbol.toLowerCase()]===0n);
+ const usd=price?Number(formatUnits(b.bnb))*price+Number(formatUnits(b.wbnb||0n))*price
+  +Number(formatUnits(b.usdt))+Number(formatUnits(b.usdc||0n)):null;
+ const lines=PRESET_TOKENS.map(t=>{
+  const v=b[t.symbol.toLowerCase()]||0n;
+  const extra=t.symbol==='BNB'&&price?` (~$${(Number(formatUnits(v))*price).toFixed(2)})`:'';
+  return `${t.icon} ${t.symbol}: ${formatUnits(v,t.decimals)}${extra}`;
+ });
+ return `Wallet: \`${address}\`\n`+lines.join('\n')+
+  (customLines.length?'\n'+customLines.join('\n'):'')+
   (usd!==null?`\n💰 Total: ~$${usd.toFixed(2)} USD`:'')+
-  (empty?`\n\nNew wallet, balance 0. Fund it first: send a little BNB (for gas) and USDT to the address above on BNB Chain, then tap Balance.`:'');
+  (empty?`\n\nNew wallet, balance 0. Fund it first: send a little BNB (for gas) to the address above on BNB Chain, then tap Balance.`:'');
 }
-async function fullBalanceText(fetchFn,address){
- const [b,price]=await Promise.all([balances(fetchFn,address),bnbPrice(fetchFn)]);
- return balanceText(address,b,price);
+async function fullBalanceText(fetchFn,address,store,userId){
+ const [b,price,custom]=await Promise.all([balances(fetchFn,address),
+  bnbPrice(fetchFn),customBalanceLines(store,userId,fetchFn,address)]);
+ return balanceText(address,b,price,custom);
+}
+export async function handleWalletAddToken(store,userId,{contract},fetchFn=fetch){
+ const w=store.getWallet(userId);
+ if(!w)return {ok:false,message:'No wallet yet. Tap Generate or Import.'};
+ let meta;
+ try{meta=await fetchTokenMeta(fetchFn,contract,w.address);}
+ catch(e){return {ok:false,message:e.message};}
+ store.addCustomToken(userId,{symbol:meta.symbol,name:meta.name,
+  address:meta.address,decimals:meta.decimals});
+ return {ok:true,token:meta,message:
+  `Token detected and saved.\n🪙 ${meta.symbol} (${meta.name})\n`+
+  `Contract: \`${meta.address}\`\nDecimals: ${meta.decimals}\n`+
+  `Balance: ${formatUnits(meta.balance,meta.decimals)} ${meta.symbol}\n`+
+  `Now it shows in Balance and can be used in Send/Pay by symbol or contract.`};
 }
 function saveWallet(store,userId,k,name){
  const address=addressFromKey(k);
@@ -103,7 +141,7 @@ function saveWallet(store,userId,k,name){
 export async function handleWalletGenerate(store,userId,{name}={},fetchFn=fetch){
  const address=saveWallet(store,userId,generatePrivateKey(),name);
  let text=`New wallet created.\nWallet: \`${address}\``;
- try{text=await fullBalanceText(fetchFn,address);}catch{}
+ try{text=await fullBalanceText(fetchFn,address,store,userId);}catch{}
  return {ok:true,address,message:text+'\nExport the key and back it up offline.'};
 }
 export async function handleWalletImport(store,userId,{key,name},fetchFn=fetch){
@@ -112,13 +150,13 @@ export async function handleWalletImport(store,userId,{key,name},fetchFn=fetch){
  catch{return {ok:false,message:'Private key not valid. Paste the 64-character hex key (0x...), not a seed phrase or address.'};}
  const address=saveWallet(store,userId,k,name);
  let text=`Wallet imported.\nWallet: \`${address}\``;
- try{text=await fullBalanceText(fetchFn,address);}catch{}
+ try{text=await fullBalanceText(fetchFn,address,store,userId);}catch{}
  return {ok:true,address,message:text};
 }
 export async function handleWalletBalance(store,userId,fetchFn=fetch){
  const w=store.getWallet(userId);
  if(!w)return {ok:false,message:'No wallet yet. Tap Generate or Import.'};
- return {ok:true,address:w.address,message:await fullBalanceText(fetchFn,w.address)};
+ return {ok:true,address:w.address,message:await fullBalanceText(fetchFn,w.address,store,userId)};
 }
 export function handleWalletExport(store,userId,{password,confirm}={}){
  const w=store.getWallet(userId);
@@ -141,44 +179,53 @@ export async function handleWalletSend(store,userId,{token,to,amount,password},f
  const w=store.getWallet(userId);
  if(!w)return {ok:false,message:'No wallet yet. Tap Generate or Import.'};
  if(!ADDRESS.test(to||''))return {ok:false,message:'Recipient must be a 0x address.'};
- const symbol=String(token||'BNB').toUpperCase();
- if(!['BNB','USDT'].includes(symbol))return {ok:false,message:'Token must be BNB or USDT.'};
- const value=parseUnits(amount);
+ const w0=w;
+ let meta;
+ try{meta=await resolveToken(fetchFn,token||'BNB',w0.address);}
+ catch(e){return {ok:false,message:e.message};}
+ const symbol=meta.symbol;
+ if(meta.custom&&store.addCustomToken)store.addCustomToken(userId,
+  {symbol:meta.symbol,name:meta.name,address:meta.address,decimals:meta.decimals});
+ let value;
+ try{value=parseUnits(amount,meta.decimals);}
+ catch(e){return {ok:false,message:e.message};}
  const settings=store.getSettings(userId);
  if(settings.whitelist?.length&&!settings.whitelist.includes(to.toLowerCase()))
   return {ok:false,message:'Recipient not in whitelist. Add it in Settings first.'};
  if(settings.dailyLimit){
   const today=new Date().toISOString().slice(0,10);
   const spent=store.listHistory(userId).filter(h=>h.at?.startsWith(today)&&h.token===symbol)
-   .reduce((sum,h)=>sum+parseUnits(h.amount),0n);
-  if(spent+value>parseUnits(settings.dailyLimit))
+   .reduce((sum,h)=>sum+parseUnits(h.amount,meta.decimals),0n);
+  if(spent+value>parseUnits(settings.dailyLimit,meta.decimals))
    return {ok:false,message:`Daily limit ${settings.dailyLimit} ${symbol} would be exceeded.`};
  }
  const k=unlock(store,userId,w,password);
  const b=await balances(fetchFn,w.address);
- const have=symbol==='BNB'?b.bnb:b.usdt;
- if(have<value)return {ok:false,message:`Not enough ${symbol}. You have ${formatUnits(have)} ${symbol}. Fund the wallet first.\n`+balanceText(w.address,b)};
+ const have=meta.native?b.bnb:(meta.balance!==undefined?meta.balance:b[symbol.toLowerCase()]||0n);
+ const detected=meta.custom?`Detected ${meta.symbol} (${meta.name}), decimals ${meta.decimals}, balance ${formatUnits(have,meta.decimals)}.\n`:'';
+ if(have<value)return {ok:false,message:detected+`Not enough ${symbol}. You have ${formatUnits(have,meta.decimals)} ${symbol}. Fund the wallet first.\n`+balanceText(w.address,b)};
  if(b.bnb===0n)return {ok:false,message:'No BNB for gas. Fund a little BNB first.\n'+balanceText(w.address,b)};
- const data=symbol==='USDT'
-  ?'0xa9059cbb'+to.slice(2).toLowerCase().padStart(64,'0')+value.toString(16).padStart(64,'0')
-  :'0x';
- const tx={from:w.address,to:symbol==='USDT'?USDT:to,
-  value:'0x'+(symbol==='BNB'?value:0n).toString(16),data};
+ const data=meta.native?'0x'
+  :'0xa9059cbb'+to.slice(2).toLowerCase().padStart(64,'0')+value.toString(16).padStart(64,'0');
+ const tx={from:w.address,to:meta.native?to:meta.address,
+  value:'0x'+(meta.native?value:0n).toString(16),data};
  const [nonce,gasPrice,gas]=await Promise.all([
   rpc(fetchFn,'eth_getTransactionCount',[w.address,'pending']),
   rpc(fetchFn,'eth_gasPrice',[]),
   rpc(fetchFn,'eth_estimateGas',[tx])
  ]);
- if(symbol==='BNB'&&value+BigInt(gas)*BigInt(gasPrice)>b.bnb)
+ if(meta.native&&value+BigInt(gas)*BigInt(gasPrice)>b.bnb)
   return {ok:false,message:`Not enough BNB for amount + gas. You have ${formatUnits(b.bnb)} BNB.`};
  const raw=signLegacyTx(k,{nonce,gasPrice,gasLimit:gas,to:tx.to,
-  value:symbol==='BNB'?value:0n,data});
+  value:meta.native?value:0n,data});
  const hash=await rpc(fetchFn,'eth_sendRawTransaction',[raw]);
- store.addHistory(userId,{type:'send',token:symbol,amount:formatUnits(value),to,hash,at:new Date().toISOString()});
- return {ok:true,hash,message:`Sent ${formatUnits(value)} ${symbol} to \`${to}\`.\nTx: https://bscscan.com/tx/${hash}`};
+ store.addHistory(userId,{type:'send',token:symbol,tokenAddress:meta.address,
+  amount:formatUnits(value,meta.decimals),to,hash,at:new Date().toISOString()});
+ return {ok:true,hash,token:symbol,message:detected+
+  `Sent ${formatUnits(value,meta.decimals)} ${symbol} to \`${to}\`.\nTx: [View on BscScan](https://bscscan.com/tx/${hash})`};
 }
 export function walletHelp(){
- return 'Tap a button:\nGenerate = new wallet\nImport = your private key\nBalance = BNB + USDT\nSend = send BNB/USDT\nExport = show private key\nDelete = remove from bot\n\nHot wallet: keep small funds here. No password needed.';
+ return 'Tap a button:\nGenerate = new wallet\nImport = your private key\nBalance = BNB, USDT, USDC, WBNB + custom\nSend = BNB/USDT/USDC/WBNB or custom contract\nAdd token = paste contract, bot detects name/balance\nExport = show private key\nDelete = remove from bot\n\nHot wallet: keep small funds here. No password needed.';
 }
 // Legacy helpers kept for existing tests/app copy.
 export function linkChallenge(discordUserId,nonce){
@@ -191,7 +238,7 @@ export function walletOptions(){
  return [
   {id:'generate',label:'Generate wallet',detail:'New wallet in the bot, no password needed. Fund it first.'},
   {id:'import',label:'Import wallet',detail:'Import a private key in a private modal. Key stored encrypted only.'},
-  {id:'send',label:'Send',detail:'Send BNB or USDT.'}];
+  {id:'send',label:'Send',detail:'Send BNB, USDT, USDC, WBNB, or a custom token.'}];
 }
 export const NEVER=[
  'Never share your private key',
@@ -216,7 +263,7 @@ export function handleWalletReceive(store,userId){
  if(!w)return {ok:false,message:'No wallet yet. Tap Generate or Import.'};
  return {ok:true,address:w.address,
   image:'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data='+encodeURIComponent(w.address),
-  message:`Receive BNB/USDT on BNB Chain:\n\`${w.address}\`\nScan the QR or copy the address.`};
+  message:`Receive BNB, USDT, USDC, WBNB, or custom tokens on BNB Chain:\n\`${w.address}\`\nScan the QR or copy the address.`};
 }
 export function handleWalletHistory(store,userId){
  const list=store.listHistory(userId);
@@ -280,7 +327,7 @@ export async function handleWalletBatch(store,userId,{token,total,recipients,pas
   const amount=(Number(total)*row.percent/100).toFixed(6).replace(/0+$/,'').replace(/\.$/,'');
   const r=await handleWalletSend(store,userId,{token,to:row.address,amount,password},fetchFn);
   if(!r.ok)return {ok:false,message:`Stopped at ${row.name}: ${r.message}\nDone so far:\n${lines.join('\n')||'none'}`};
-  lines.push(`${row.name}: ${amount} ${String(token).toUpperCase()} https://bscscan.com/tx/${r.hash}`);
+  lines.push(`${row.name}: ${amount} ${r.token||String(token).toUpperCase()} https://bscscan.com/tx/${r.hash}`);
  }
  return {ok:true,message:'Batch sent.\n'+lines.join('\n')};
 }
@@ -341,8 +388,12 @@ export function handleScheduleAdd(store,userId,{token,to,amount,date}){
  if(!ADDRESS.test(to||''))return {ok:false,message:'Recipient must be a 0x address.'};
  parseUnits(amount);
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date||''))return {ok:false,message:'Date must be YYYY-MM-DD.'};
- store.addSchedule(userId,{token:String(token||'USDT').toUpperCase(),to,amount:String(amount),date});
- return {ok:true,message:`Scheduled: ${amount} ${String(token).toUpperCase()} to \`${to}\` on ${date}.\nOn that day tap Schedule, then Execute (nothing sends alone).`};
+ const tokenText=String(token||'USDT').trim();
+ if(!presetToken(tokenText)&&!isCustomTokenInput(tokenText))
+  return {ok:false,message:'Token must be BNB, USDT, USDC, WBNB, or a custom 0x contract address.'};
+ const label=presetToken(tokenText)?.symbol||tokenText;
+ store.addSchedule(userId,{token:label,to,amount:String(amount),date});
+ return {ok:true,message:`Scheduled: ${amount} ${label} to \`${to}\` on ${date}.\nOn that day tap Schedule, then Execute (nothing sends alone).`};
 }
 export function handleScheduleList(store,userId){
  const list=store.listSchedules(userId);

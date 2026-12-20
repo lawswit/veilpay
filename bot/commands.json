@@ -31,8 +31,26 @@
               {
                 "name": "USDT",
                 "value": "USDT"
+              },
+              {
+                "name": "USDC",
+                "value": "USDC"
+              },
+              {
+                "name": "WBNB",
+                "value": "WBNB"
+              },
+              {
+                "name": "Custom contract",
+                "value": "CUSTOM"
               }
             ]
+          },
+          {
+            "name": "contract",
+            "description": "Custom BEP20 contract address (token=Custom)",
+            "type": 3,
+            "required": false
           },
           {
             "name": "recipient",
@@ -243,8 +261,21 @@
       },
       {
         "name": "wallet-balance",
-        "description": "Show BNB and USDT balance",
+        "description": "Show BNB, USDT, USDC, WBNB and custom balance",
         "type": 1
+      },
+      {
+        "name": "wallet-add-token",
+        "description": "Add custom BEP20 token by contract",
+        "type": 1,
+        "options": [
+          {
+            "name": "contract",
+            "description": "BEP20 contract address",
+            "type": 3,
+            "required": true
+          }
+        ]
       },
       {
         "name": "wallet-list",
@@ -259,16 +290,6 @@
       {
         "name": "wallet-history",
         "description": "Recent transactions",
-        "type": 1
-      },
-      {
-        "name": "gas",
-        "description": "Gas and BNB price",
-        "type": 1
-      },
-      {
-        "name": "price",
-        "description": "BNB price alert",
         "type": 1
       },
       {

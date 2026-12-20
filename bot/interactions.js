@@ -19,9 +19,9 @@ import {createServer} from 'node:http';
 import {createPublicKey,verify} from 'node:crypto';
 import {createStore} from './store.js';
 import {
-  handlePay,handlePayHistory,handlePayAttachTx,handlePrivacy,handleWallet,handleTrack,handleStatus,
+  handlePay,handlePayAsync,handlePayHistory,handlePayAttachTx,handlePrivacy,handleWallet,handleTrack,handleStatus,
   handleTemplateSave,handleTemplateList,handleTemplateShow,handleTemplateUse,
-  handleTemplateDelete,handleAlertsSet,handleAlertsTest,handleAlertsStatus,handleWalletGenerate,handleWalletImport,handleWalletBalance,handleWalletExport,handleWalletDelete,handleWalletSend,handleWalletList,handleWalletSwitch,handleWalletReceive,handleWalletHistory,handleGas,handleWalletSettings,handleWalletBackup,handleWalletRestore,handleWalletBatch,handleWalletSwap,handlePriceAlert,handleScheduleAdd,handleScheduleList,handleScheduleExecute,
+  handleTemplateDelete,handleAlertsSet,handleAlertsTest,handleAlertsStatus,handleWalletGenerate,handleWalletImport,handleWalletBalance,handleWalletExport,handleWalletDelete,handleWalletSend,handleWalletList,handleWalletSwitch,handleWalletReceive,handleWalletHistory,handleGas,handleWalletSettings,handleWalletBackup,handleWalletRestore,handleWalletBatch,handleWalletSwap,handlePriceAlert,handleScheduleAdd,handleScheduleList,handleScheduleExecute,handleWalletAddToken,
   handleAlertsOff
 } from './commands.js';
 import {
@@ -64,12 +64,12 @@ const TITLES = {
   'template-show':'🗂️ Template','template-use':'🗂️ Template simulation',
   'template-delete':'🗂️ Template deleted','alerts-set':'🔔 Alerts set',
   'alerts-test':'🔔 Test alert','alerts-status':'🔔 Alert status',
-  'alerts-off':'🔔 Alerts off',privacy:'🛡️ Privacy',wallet:'👛 Wallet','wallet-generate':'👛 Wallet created','wallet-import':'👛 Wallet imported','wallet-balance':'👛 Balance','wallet-send':'👛 Sent','wallet-export':'👛 Export','wallet-delete':'👛 Deleted'
+  'alerts-off':'🔔 Alerts off',privacy:'🛡️ Privacy',wallet:'👛 Wallet','wallet-generate':'👛 Wallet created','wallet-import':'👛 Wallet imported','wallet-balance':'👛 Balance','wallet-send':'👛 Sent','wallet-export':'👛 Export','wallet-delete':'👛 Deleted','wallet-add-token':'🪙 Token added'
 };
 
 async function runCommand(store, command, userId, opt = {}) {
   switch (command) {
-    case 'pay': return handlePay(store,userId,opt);
+    case 'pay': return handlePayAsync(store,userId,opt);
     case 'pay-history': return handlePayHistory(store,userId);
     case 'pay-tx': return handlePayAttachTx(store,userId,opt);
     case 'privacy': return handlePrivacy();
@@ -78,6 +78,7 @@ async function runCommand(store, command, userId, opt = {}) {
     case 'wallet-import': return handleWalletImport(store,userId,opt);
     case 'wallet-balance': return handleWalletBalance(store,userId);
     case 'wallet-send': return handleWalletSend(store,userId,opt);
+    case 'wallet-add-token': return handleWalletAddToken(store,userId,opt);
     case 'wallet-export': return handleWalletExport(store,userId,opt);
     case 'wallet-delete': return handleWalletDelete(store,userId,opt);
     case 'wallet-list': return handleWalletList(store,userId);
@@ -123,7 +124,7 @@ const modalResponse = data => ({type: 9, data});
 // Discord requires an ack within 3s. Slow commands (RPC, webhook,
 // price) defer first, then edit the original message through the
 // interaction webhook (interaction token, no bot token needed).
-const SLOW = new Set(['status','pay-tx','alerts-set','alerts-test','wallet-generate',
+const SLOW = new Set(['pay','wallet-add-token','status','pay-tx','alerts-set','alerts-test','wallet-generate',
   'wallet-import','wallet-balance','wallet-send','wallet-history',
   'wallet-batch','wallet-swap','gas','price','schedule-execute']);
 export const isSlow = c => SLOW.has(c);

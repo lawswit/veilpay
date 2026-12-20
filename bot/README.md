@@ -9,6 +9,8 @@ Keys are stored only as AES-256-GCM ciphertext under a server secret
 (`VEILPAY_BOT_SECRET` or `bot/.bot-secret`, chmod 600). No password column:
 Generate/Import need no password; Export/Delete/Backup ask you to type
 EXPORT/DELETE/BACKUP. Legacy password wallets migrate after unlock.
+Add token: paste any BEP20 contract; bot fetches name, symbol, decimals, and balance first, then it appears in Balance and works in Send/Pay.
+
 Hot wallet: keep small funds here. No referral links anywhere. Every reply is
 ephemeral, so payroll details stay out of public channels.
 
@@ -30,7 +32,7 @@ All commands live under `/veilpay`:
 |---|---|
 | `menu` | Open the button menu (recommended) |
 | `help` | How to use the bot |
-| `pay token recipient amount agent` | Prepare a one-recipient private payroll batch; token choice BNB or USDT |
+| `pay token recipient amount agent` | Prepare a one-recipient private payroll batch; token BNB, USDT, USDC, WBNB, or Custom contract |
 | `pay-history` | Payment history; tx hashes link to BscScan |
 | `pay-tx number tx` | Attach tx hash: prepared → submitted/completed |
 | `track order tx token amount` | Track an order from the web app so status and alerts work |
