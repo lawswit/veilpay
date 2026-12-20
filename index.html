@@ -52,6 +52,13 @@ th,td{padding:6px}input{padding:8px;font-size:15px}
 button{padding:9px 14px;font-size:14px}
 .stat{font-size:34px}.grid{gap:10px}
 @media(max-width:980px){html,body{overflow:auto}main{display:block;height:auto}}
+
+.tools{margin:10px 0}.tools summary{cursor:pointer;color:#e8b10e;font-weight:700}
+.tools .row{flex-wrap:wrap;gap:8px;margin-top:10px}
+main{grid-template-columns:.9fr 1.5fr .7fr}
+.card input{min-width:0}
+table{table-layout:fixed}td:first-child{width:24%}td:nth-child(2){width:38%}
+td:nth-child(3){width:14%}td:nth-child(4){width:12%}td:last-child{width:12%}
 </style></head><body>
 <nav><div class="logo"><svg width="30" height="30" viewBox="0 0 64 64" style="vertical-align:-6px;margin-right:8px"><rect width="64" height="64" rx="14" fill="#e8b10e"/><path d="M14 14h12l6 24 6-24h12L34 52H30z" fill="#0b0c0e"/></svg>VEIL<span>PAY</span></div><div class="row"><span class="muted">BNB Chain · Hinkal</span><button id="connect">◉ Connect Wallet</button></div></nav>
 <main>
@@ -66,17 +73,18 @@ button{padding:9px 14px;font-size:14px}
 <p class="muted">Add recipients. Validation, totals, and the privacy report update as you type.</p>
 <table><thead><tr><th>Agent</th><th>Address</th><th>%</th><th>Amount</th><th></th></tr></thead><tbody id="rows"></tbody></table>
 <p class="row"><button class="ghost" id="add">+ Add recipient</button>
-<button class="ghost" id="importBatch">⇪ Import batch</button>
+
 <input id="batchFile" type="file" accept=".csv" hidden>
-<button class="ghost" id="csvTemplate">⇩ CSV template</button>
-<button class="ghost" id="exportBatch">⇩ Export batch CSV</button>
-<button class="ghost" id="exportDisclosure">⇩ Auditor disclosure</button>
-<button class="ghost" id="saveTemplate">Save template</button>
-<button class="ghost" id="loadTemplate">Load template</button>
-<button class="ghost" id="addressBook">Address book</button>
-<button class="ghost" id="encryptBatch">Encrypt batch</button>
-<button class="ghost" id="taxProof">Tax proof</button>
-<button class="ghost" id="merchantLink">Merchant link</button>
+
+
+
+
+
+
+
+
+
+<details class="tools"><summary>Tools</summary><div class="row"><button class="ghost" id="importBatch">⇪ Import batch</button><button class="ghost" id="csvTemplate">⇩ CSV template</button><button class="ghost" id="exportBatch">⇩ Export batch CSV</button><button class="ghost" id="exportDisclosure">⇩ Auditor disclosure</button><button class="ghost" id="saveTemplate">Save template</button><button class="ghost" id="loadTemplate">Load template</button><button class="ghost" id="addressBook">Address book</button><button class="ghost" id="encryptBatch">Encrypt batch</button><button class="ghost" id="taxProof">Tax proof</button><button class="ghost" id="merchantLink">Merchant link</button></div></details>
 <button class="ghost" id="equal">% Equal split</button>
 <label>Budget cap <input id="cap" type="number" max="100" value="1000" style="width:120px"></label>
 <span>Token <span id="tokenPicker" style="display:inline-flex;gap:8px;vertical-align:middle">
