@@ -117,3 +117,65 @@ test('status by tx hash alone, pending, and unknown order guidance',async()=>{
   assert.match(unknown.message,/track first/);
   assert.equal(handleTrack(store,'u',{order:'not-a-uuid'}).ok,false);
 });
+
+import {mainMenu,sectionMenu,resultScreen,MODALS,routeButton,routeModal} from '../bot/menu.js';
+
+const buttonsOf=screen=>screen.components.flatMap(r=>r.components);
+const labelsOf=screen=>buttonsOf(screen).map(b=>b.label);
+
+test('main menu embed has Telegram-style navigation buttons',()=>{
+  const menu=mainMenu();
+  assert.match(menu.embeds[0].title,/Veilpay/);
+  assert.match(menu.embeds[0].description,/Pay agents\. Reveal nothing/);
+  for(const label of ['Pay','Status','Templates','Alerts','Privacy','Wallet','Help'])
+    assert.ok(labelsOf(menu).includes(label),label);
+  const link=buttonsOf(menu).find(b=>b.style===5);
+  assert.equal(link.url,'https://lawswit.github.io/veilpay/');
+  assert.ok(buttonsOf(menu).every(b=>b.type===2));
+  assert.ok(menu.components.every(r=>r.components.length<=5));
+});
+
+test('every section has actions plus a back button to main menu',()=>{
+  for(const section of ['pay','status','templates','alerts','help']){
+    const screen=sectionMenu(section);
+    const back=buttonsOf(screen).find(b=>/Back to menu/.test(b.label));
+    assert.ok(back,section);
+    assert.equal(back.custom_id,'veilpay:menu');
+    assert.deepEqual(routeButton(back.custom_id),{action:'show',section:'menu'});
+  }
+  assert.deepEqual(routeButton('veilpay:templates'),{action:'show',section:'templates'});
+  assert.deepEqual(routeButton('veilpay:privacy'),{action:'run',command:'privacy'});
+  assert.deepEqual(routeButton('veilpay:run:alerts-test'),{action:'run',command:'alerts-test'});
+  assert.deepEqual(routeButton('veilpay:unknown-old-button'),{action:'show',section:'menu'});
+});
+
+test('input buttons open modals with the right fields',()=>{
+  assert.deepEqual(routeButton('veilpay:modal:pay'),{action:'modal',modal:'pay'});
+  const pay=MODALS.pay();
+  assert.equal(pay.custom_id,'veilpay:modal:pay');
+  assert.deepEqual(pay.components.map(r=>r.components[0].custom_id),
+    ['recipient','amount','agent']);
+  assert.equal(routeModal(pay.custom_id),'pay');
+  assert.equal(routeModal('veilpay:modal:nope'),null);
+  const alerts=MODALS['alerts-set']();
+  assert.deepEqual(alerts.components.map(r=>r.components[0].custom_id),
+    ['webhook','wallet']);
+  for(const name of Object.keys(MODALS)){
+    const m=MODALS[name]();
+    assert.ok(m.title.length<=45,name);
+    assert.ok(m.components.length>=1&&m.components.length<=5,name);
+    assert.ok(m.components.every(r=>r.components[0].type===4),name);
+  }
+});
+
+test('result screen returns to its section and main menu',()=>{
+  const screen=resultScreen('Done','ok','templates');
+  assert.deepEqual(buttonsOf(screen).map(b=>b.custom_id),
+    ['veilpay:templates','veilpay:menu']);
+});
+
+test('command tree exposes menu and help entry points',()=>{
+  const subs=commands[0].options.map(o=>o.name);
+  assert.equal(subs[0],'menu');
+  assert.ok(subs.includes('help'));
+});

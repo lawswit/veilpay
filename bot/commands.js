@@ -14,6 +14,8 @@ const APP_URL='https://lawswit.github.io/veilpay/';
 export const commands=[
  {name:'veilpay',description:'Private agent payroll on BNB Chain',
   options:[
+   {name:'menu',description:'Open the Veilpay button menu',type:1},
+   {name:'help',description:'How to use the Veilpay bot',type:1},
    {name:'pay',description:'Prepare a private payroll batch',type:1,options:[
     {name:'recipient',description:'Recipient wallet address',type:3,required:true},
     {name:'amount',description:'Amount to pay',type:10,required:true},

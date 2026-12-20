@@ -1,0 +1,206 @@
+[
+  {
+    "name": "veilpay",
+    "description": "Private agent payroll on BNB Chain",
+    "options": [
+      {
+        "name": "menu",
+        "description": "Open the Veilpay button menu",
+        "type": 1
+      },
+      {
+        "name": "help",
+        "description": "How to use the Veilpay bot",
+        "type": 1
+      },
+      {
+        "name": "pay",
+        "description": "Prepare a private payroll batch",
+        "type": 1,
+        "options": [
+          {
+            "name": "recipient",
+            "description": "Recipient wallet address",
+            "type": 3,
+            "required": true
+          },
+          {
+            "name": "amount",
+            "description": "Amount to pay",
+            "type": 10,
+            "required": true
+          },
+          {
+            "name": "agent",
+            "description": "Agent or contractor name",
+            "type": 3,
+            "required": false
+          }
+        ]
+      },
+      {
+        "name": "status",
+        "description": "Check a private send order or deposit tx",
+        "type": 1,
+        "options": [
+          {
+            "name": "order",
+            "description": "Order ID or deposit tx hash",
+            "type": 3,
+            "required": true
+          }
+        ]
+      },
+      {
+        "name": "track",
+        "description": "Track an order so status and alerts work",
+        "type": 1,
+        "options": [
+          {
+            "name": "order",
+            "description": "Order ID from Veilpay",
+            "type": 3,
+            "required": true
+          },
+          {
+            "name": "tx",
+            "description": "Deposit tx hash",
+            "type": 3,
+            "required": false
+          },
+          {
+            "name": "token",
+            "description": "Token symbol",
+            "type": 3,
+            "required": false
+          },
+          {
+            "name": "amount",
+            "description": "Batch amount",
+            "type": 10,
+            "required": false
+          }
+        ]
+      },
+      {
+        "name": "template-save",
+        "description": "Save a batch template",
+        "type": 1,
+        "options": [
+          {
+            "name": "name",
+            "description": "Template name",
+            "type": 3,
+            "required": true
+          },
+          {
+            "name": "recipients",
+            "description": "Name,0xAddress,percent; Name,0xAddress,percent",
+            "type": 3,
+            "required": true
+          }
+        ]
+      },
+      {
+        "name": "template-list",
+        "description": "List your batch templates",
+        "type": 1
+      },
+      {
+        "name": "template-show",
+        "description": "Show one batch template",
+        "type": 1,
+        "options": [
+          {
+            "name": "name",
+            "description": "Template name",
+            "type": 3,
+            "required": true
+          }
+        ]
+      },
+      {
+        "name": "template-use",
+        "description": "Simulate a template at a budget cap",
+        "type": 1,
+        "options": [
+          {
+            "name": "name",
+            "description": "Template name",
+            "type": 3,
+            "required": true
+          },
+          {
+            "name": "cap",
+            "description": "Budget cap",
+            "type": 10,
+            "required": false
+          },
+          {
+            "name": "token",
+            "description": "Token symbol",
+            "type": 3,
+            "required": false
+          }
+        ]
+      },
+      {
+        "name": "template-delete",
+        "description": "Delete a batch template",
+        "type": 1,
+        "options": [
+          {
+            "name": "name",
+            "description": "Template name",
+            "type": 3,
+            "required": true
+          }
+        ]
+      },
+      {
+        "name": "alerts-set",
+        "description": "Save your Discord webhook for order alerts",
+        "type": 1,
+        "options": [
+          {
+            "name": "webhook",
+            "description": "Discord webhook URL (secret, stored on bot host only)",
+            "type": 3,
+            "required": true
+          },
+          {
+            "name": "wallet",
+            "description": "Wallet address these alerts belong to",
+            "type": 3,
+            "required": true
+          }
+        ]
+      },
+      {
+        "name": "alerts-test",
+        "description": "Send a test alert to your webhook",
+        "type": 1
+      },
+      {
+        "name": "alerts-status",
+        "description": "Show your alert configuration",
+        "type": 1
+      },
+      {
+        "name": "alerts-off",
+        "description": "Remove your alert webhook",
+        "type": 1
+      },
+      {
+        "name": "privacy",
+        "description": "Show what stays private",
+        "type": 1
+      },
+      {
+        "name": "wallet",
+        "description": "Link or generate a treasury wallet safely",
+        "type": 1
+      }
+    ]
+  }
+]

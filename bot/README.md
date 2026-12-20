@@ -6,12 +6,22 @@ completes. The bot never handles private keys or funds. Signing always
 happens in the operator's wallet in the Veilpay web app. Every reply is
 ephemeral, so payroll details stay out of public channels.
 
+## Navigation
+
+Run `/veilpay menu` for a Telegram-style button menu: an embed with
+**Pay / Status / Templates / Alerts** and **Privacy / Wallet / Help**
+buttons. Taps update the same private (ephemeral) message in place,
+inputs open modals instead of chat text, and every screen has a
+**⬅ Back to menu** button. Nothing is posted publicly.
+
 ## Commands
 
 All commands live under `/veilpay`:
 
 | Command | What it does |
 |---|---|
+| `menu` | Open the button menu (recommended) |
+| `help` | How to use the bot |
 | `pay recipient amount agent` | Prepare and validate a one-recipient private payroll batch |
 | `track order tx token amount` | Track an order from the web app so status and alerts work |
 | `status order` | Order status by order ID, or deposit status by tx hash (checked on BNB Chain) |

@@ -1,6 +1,11 @@
 // Veilpay Discord bot entry point.
 // Token comes from the environment only (host secret manager or a local
 // .env file with chmod 600). Never paste it in chat, never commit it.
+//
+// Navigation is Telegram-style: /veilpay menu opens an ephemeral embed
+// with inline buttons; taps update that same private message in place,
+// inputs open modals, and every screen has a Back button. Slash
+// subcommands keep working for power users.
 import {Client,GatewayIntentBits,REST,Routes} from 'discord.js';
 import {createStore} from './store.js';
 import {
@@ -9,6 +14,10 @@ import {
  handleTemplateDelete,handleAlertsSet,handleAlertsTest,handleAlertsStatus,
  handleAlertsOff
 } from './commands.js';
+import {
+ mainMenu,sectionMenu,resultScreen,MODALS,routeButton,routeModal,
+ COMMAND_SECTION
+} from './menu.js';
 
 const token=process.env.DISCORD_TOKEN;
 const clientId=process.env.DISCORD_CLIENT_ID;
@@ -29,52 +38,131 @@ console.log('Slash commands registered'+(guildId?' for guild '+guildId:' globall
 
 const client=new Client({intents:[GatewayIntentBits.Guilds]});
 
-client.on('interactionCreate',async interaction=>{
-  if(!interaction.isChatInputCommand()||interaction.commandName!=='veilpay')return;
-  const sub=interaction.options.getSubcommand();
-  const userId=interaction.user.id;
-  const opt={
-    recipient:interaction.options.getString('recipient'),
-    amount:interaction.options.getNumber('amount'),
-    agent:interaction.options.getString('agent')||'Agent',
-    order:interaction.options.getString('order'),
-    tx:interaction.options.getString('tx')||'',
-    token:interaction.options.getString('token')||'',
-    name:interaction.options.getString('name'),
-    recipients:interaction.options.getString('recipients'),
-    cap:interaction.options.getNumber('cap')??100,
-    webhook:interaction.options.getString('webhook'),
-    wallet:interaction.options.getString('wallet')
-  };
+const TITLES={
+ pay:'💸 Payment prepared',status:'🔎 Order status',track:'🔎 Tracking order',
+ 'template-save':'🗂️ Template saved','template-list':'🗂️ Your templates',
+ 'template-show':'🗂️ Template','template-use':'🗂️ Template simulation',
+ 'template-delete':'🗂️ Template deleted','alerts-set':'🔔 Alerts set',
+ 'alerts-test':'🔔 Test alert','alerts-status':'🔔 Alert status',
+ 'alerts-off':'🔔 Alerts off',privacy:'🛡️ Privacy',wallet:'👛 Wallet'
+};
+
+// One dispatcher for slash, button, and modal paths so behaviour and
+// per-user isolation are identical however the user navigates.
+async function runCommand(command,userId,opt={}){
+  switch(command){
+    case 'pay': return handlePay(opt);
+    case 'privacy': return handlePrivacy();
+    case 'wallet': return handleWallet();
+    case 'track': return handleTrack(store,userId,opt);
+    case 'status': return handleStatus(store,userId,opt);
+    case 'template-save': return handleTemplateSave(store,userId,opt);
+    case 'template-list': return handleTemplateList(store,userId);
+    case 'template-show': return handleTemplateShow(store,userId,opt);
+    case 'template-use': return handleTemplateUse(store,userId,{...opt,token:opt.token||'USDT'});
+    case 'template-delete': return handleTemplateDelete(store,userId,opt);
+    case 'alerts-set': return handleAlertsSet(store,userId,opt);
+    case 'alerts-test': return handleAlertsTest(store,userId);
+    case 'alerts-status': return handleAlertsStatus(store,userId);
+    case 'alerts-off': return handleAlertsOff(store,userId);
+    default: return {ok:false,message:'Unknown command.'};
+  }
+}
+
+function resultPayload(command,result){
+  const title=(TITLES[command]||'Veilpay')+(result.ok?'':' — check input');
+  return resultScreen(title,result.message,COMMAND_SECTION[command]);
+}
+
+async function fail(interaction,context,e){
+  // Never log option values: webhook URLs and payroll details are secret.
+  console.error('Interaction failed:',context,e.message);
+  const payload=resultScreen('⚠️ Something failed',e.message);
   try{
-    await interaction.deferReply({ephemeral:true});
-    let result;
-    switch(sub){
-      case 'pay': result=handlePay(opt); break;
-      case 'privacy': result=handlePrivacy(); break;
-      case 'wallet': result=handleWallet(); break;
-      case 'track': result=handleTrack(store,userId,opt); break;
-      case 'status': result=await handleStatus(store,userId,opt); break;
-      case 'template-save': result=handleTemplateSave(store,userId,opt); break;
-      case 'template-list': result=handleTemplateList(store,userId); break;
-      case 'template-show': result=handleTemplateShow(store,userId,opt); break;
-      case 'template-use': result=handleTemplateUse(store,userId,{...opt,token:opt.token||'USDT'}); break;
-      case 'template-delete': result=handleTemplateDelete(store,userId,opt); break;
-      case 'alerts-set': result=await handleAlertsSet(store,userId,opt); break;
-      case 'alerts-test': result=await handleAlertsTest(store,userId); break;
-      case 'alerts-status': result=handleAlertsStatus(store,userId); break;
-      case 'alerts-off': result=handleAlertsOff(store,userId); break;
-      default: result={ok:false,message:'Unknown command.'};
-    }
-    await interaction.editReply({content:result.message.slice(0,2000)});
-  }catch(e){
-    // Never log option values: webhook URLs and payroll details are secret.
-    console.error('Command failed:',sub,e.message);
-    const msg='Something failed: '+e.message;
     if(interaction.deferred||interaction.replied)
-      await interaction.editReply({content:msg}).catch(()=>{});
+      await interaction.editReply(payload);
+    else if(interaction.isMessageComponent())
+      await interaction.update(payload);
     else
-      await interaction.reply({content:msg,ephemeral:true}).catch(()=>{});
+      await interaction.reply({...payload,ephemeral:true});
+  }catch{/* interaction expired; nothing safe left to do */}
+}
+
+client.on('interactionCreate',async interaction=>{
+  const userId=interaction.user.id;
+  try{
+    // --- Slash commands ---
+    if(interaction.isChatInputCommand()){
+      if(interaction.commandName!=='veilpay')return;
+      const sub=interaction.options.getSubcommand();
+      if(sub==='menu')
+        return interaction.reply({...mainMenu(),ephemeral:true});
+      if(sub==='help')
+        return interaction.reply({...sectionMenu('help'),ephemeral:true});
+      const opt={
+        recipient:interaction.options.getString('recipient'),
+        amount:interaction.options.getNumber('amount'),
+        agent:interaction.options.getString('agent')||'Agent',
+        order:interaction.options.getString('order'),
+        tx:interaction.options.getString('tx')||'',
+        token:interaction.options.getString('token')||'',
+        name:interaction.options.getString('name'),
+        recipients:interaction.options.getString('recipients'),
+        cap:interaction.options.getNumber('cap')??100,
+        webhook:interaction.options.getString('webhook'),
+        wallet:interaction.options.getString('wallet')
+      };
+      await interaction.deferReply({ephemeral:true});
+      const result=await runCommand(sub,userId,opt);
+      return interaction.editReply(resultPayload(sub,result));
+    }
+
+    // --- Buttons: update the same ephemeral message in place ---
+    if(interaction.isButton()){
+      const {action,section,modal,command}=routeButton(interaction.customId);
+      if(action==='modal')
+        return interaction.showModal(MODALS[modal]());
+      if(action==='show')
+        return interaction.update(section==='menu'?mainMenu():sectionMenu(section));
+      await interaction.deferUpdate();
+      const result=await runCommand(command,userId);
+      return interaction.editReply(resultPayload(command,result));
+    }
+
+    // --- Modal submits ---
+    if(interaction.isModalSubmit()){
+      const command=routeModal(interaction.customId);
+      if(!command)
+        return interaction.reply({...mainMenu(),ephemeral:true});
+      const get=id=>{
+        try{return interaction.fields.getTextInputValue(id).trim();}
+        catch{return '';}
+      };
+      const num=id=>{
+        const v=parseFloat(get(id));
+        return Number.isFinite(v)?v:null;
+      };
+      const opt={
+        recipient:get('recipient'),amount:num('amount'),
+        agent:get('agent')||'Agent',order:get('order'),tx:get('tx'),
+        token:get('token'),name:get('name'),recipients:get('recipients'),
+        cap:num('cap')??100,webhook:get('webhook'),wallet:get('wallet')
+      };
+      if(command==='pay'&&opt.amount===null)
+        opt.amount=NaN; // validateBatch reports it cleanly
+      // Modal opened from a button updates that message; otherwise
+      // answer with a fresh ephemeral reply.
+      if(interaction.isFromMessage()){
+        await interaction.deferUpdate();
+        const result=await runCommand(command,userId,opt);
+        return interaction.editReply(resultPayload(command,result));
+      }
+      await interaction.deferReply({ephemeral:true});
+      const result=await runCommand(command,userId,opt);
+      return interaction.editReply(resultPayload(command,result));
+    }
+  }catch(e){
+    await fail(interaction,interaction.customId||interaction.commandName||'unknown',e);
   }
 });
 
