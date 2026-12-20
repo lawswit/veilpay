@@ -1,0 +1,10 @@
+import test from 'node:test';import assert from 'node:assert';
+import {validateBatch,batchTotal,privacyReport,budgetGuard} from '../src/lib/payroll.js';
+import {buildPrivateSendBody,BNB_CHAIN_ID} from '../src/lib/hinkal.js';
+const A='0x1111111111111111111111111111111111111111';
+const B='0x2222222222222222222222222222222222222222';
+test('valid batch passes',()=>assert.deepEqual(validateBatch([{name:'Agent A',address:A,amount:10},{name:'Agent B',address:B,amount:5}]),[]));
+test('duplicate and invalid rejected',()=>assert.ok(validateBatch([{name:'A',address:A,amount:1},{name:'B',address:A,amount:-1}]).length>=2));
+test('total and budget guard',()=>{assert.equal(batchTotal([{amount:10},{amount:2.5}]),12.5);assert.equal(budgetGuard([{amount:10}],20).withinCap,true);});
+test('privacy report separates private and public',()=>{const r=privacyReport([{name:'A',address:A,amount:1}]);assert.ok(r.staysPrivate.length>=3);assert.ok(r.publicOnChain.length>=1);});
+test('private send body targets BNB mainnet',()=>{const b=buildPrivateSendBody({sessionId:'s',nonce:'n',tokenAddress:A,recipients:[{address:B,amount:3}]});assert.equal(b.chainId,56);assert.equal(BNB_CHAIN_ID,56);});

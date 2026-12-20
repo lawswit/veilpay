@@ -1,0 +1,112 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Veilpay — Private Agent Treasury on BNB Chain</title>
+<meta name="description" content="Pay AI agents and contractors privately on BNB Chain with Hinkal. Competitors cannot read your cost structure.">
+<link rel="preconnect" href="https://cdn.jsdelivr.net"><link rel="preconnect" href="https://api.hinkal.io">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0c0e;--panel:#131518;--line:#262a30;--text:#f2efe6;--muted:#9aa1ab;--amber:#e8b10e;--green:#3ddc84;--red:#ff6b5e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Outfit,system-ui,sans-serif}
+body::before{content:"";position:fixed;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:44px 44px;pointer-events:none}
+nav{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;padding:16px 5vw;background:rgba(11,12,14,.82);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.logo{font-weight:800;letter-spacing:.14em}.logo span{color:var(--amber)}
+button{background:var(--amber);color:#111;border:0;border-radius:999px;padding:11px 22px;font-weight:700;cursor:pointer;font-family:inherit}
+button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+main{max-width:1180px;margin:auto;padding:0 5vw 90px;position:relative}
+.hero{padding:72px 0 30px}.badge{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:5px 14px;color:var(--muted);font-size:14px}
+.badge i{width:8px;height:8px;border-radius:50%;background:var(--green)}
+h1{font-size:clamp(46px,8vw,104px);line-height:.94;margin:22px 0 14px;max-width:10ch}
+h1 .word{display:inline-block;overflow:hidden;vertical-align:bottom}h1 .word span{display:inline-block}
+.lede{color:var(--muted);font-size:20px;max-width:62ch;line-height:1.55}
+#typed{font-family:"JetBrains Mono",monospace;color:var(--amber);min-height:24px}
+.card{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--amber);border-radius:18px;padding:26px;margin:22px 0;box-shadow:10px 10px 0 rgba(0,0,0,.35)}
+.grid{display:grid;grid-template-columns:1.35fr .85fr;gap:22px}@media(max-width:860px){.grid{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse}td,th{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left}
+input{background:#0e1013;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:10px;width:100%;font-family:inherit}
+.mono{font-family:"JetBrains Mono",monospace}.muted{color:var(--muted)}.ok{color:var(--green)}.err{color:var(--red)}
+.stat{font-size:34px;font-weight:800}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+ul{line-height:1.9;color:var(--muted)}li b{color:var(--text)}
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<nav><div class="logo">VEIL<span>PAY</span></div><div class="row"><span class="muted">BNB Chain · Hinkal</span><button id="connect">Connect Wallet</button></div></nav>
+<main>
+<section class="hero">
+<p><span class="badge"><i></i>Private transactions on BNB Chain mainnet</span></p>
+<p id="typed"></p>
+<h1 id="headline">Pay agents. Reveal nothing.</h1>
+<p class="lede">Veilpay is a private treasury for AI agent workforces. One order pays many agents and contractors through Hinkal private routing, so competitors cannot read your cost structure, vendor list, or compensation from the chain. Auditors still get selective proof.</p>
+</section>
+<div class="grid">
+<section class="card reveal"><h2>Private payroll batch</h2>
+<p class="muted">Add recipients. Validation, totals, and the privacy report update as you type.</p>
+<table><thead><tr><th>Agent</th><th>Address</th><th>Amount</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+<p class="row"><button class="ghost" id="add">Add recipient</button>
+<label>Budget cap <input id="cap" type="number" value="1000" style="width:120px"></label></p>
+<p id="errors" class="err"></p>
+<p class="row"><button id="prepare">Prepare private send</button><span id="status" class="muted"></span></p>
+</section>
+<aside>
+<section class="card reveal"><h3>Batch total</h3><div class="stat" id="total">0</div><p class="muted" id="budget"></p></section>
+<section class="card reveal"><h3>What stays private</h3><ul id="privacy"></ul></section>
+</aside></div>
+<section class="card reveal"><h2>How the flow works</h2>
+<ul>
+<li><b>Connect and authorize.</b> Your wallet signs a Hinkal session. Keys never leave the wallet.</li>
+<li><b>Prepare one order.</b> Veilpay sends the batch to Hinkal Private Send on BNB Chain.</li>
+<li><b>Deposit publicly, withdraw privately.</b> Funds enter the privacy pool, recipients are paid without a visible sender link.</li>
+<li><b>Disclose selectively.</b> Export proof for an auditor without exposing the whole treasury.</li>
+</ul></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/typed.js@2.1.0"></script>
+<script type="module">
+import {validateBatch,batchTotal,privacyReport,budgetGuard} from './payroll.js';
+const $=id=>document.getElementById(id);
+let recipients=[{name:'Research Agent',address:'',amount:120},{name:'Security Agent',address:'',amount:180}];
+function render(){
+ $('rows').innerHTML=recipients.map((r,i)=>`<tr>
+ <td><input data-i="${i}" data-k="name" value="${r.name}"></td>
+ <td><input class="mono" data-i="${i}" data-k="address" placeholder="0x..." value="${r.address}"></td>
+ <td><input type="number" data-i="${i}" data-k="amount" value="${r.amount}"></td>
+ <td><button class="ghost" data-del="${i}">Remove</button></td></tr>`).join('');
+ document.querySelectorAll('#rows input').forEach(el=>el.addEventListener('input',()=>{
+  recipients[el.dataset.i][el.dataset.k]=el.dataset.k==='amount'?Number(el.value):el.value;update();}));
+ document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{recipients.splice(b.dataset.del,1);render();update();});
+ update();
+}
+function update(){
+ const errors=validateBatch(recipients);
+ $('errors').textContent=errors.join(' · ');
+ $('total').textContent=batchTotal(recipients).toLocaleString();
+ const g=budgetGuard(recipients,Number($('cap').value||0));
+ $('budget').innerHTML=g.withinCap?`<span class="ok">Within budget cap.</span> Headroom ${g.headroom.toLocaleString()}.`:`<span class="err">Over budget cap by ${Math.abs(g.headroom).toLocaleString()}.</span>`;
+ const p=privacyReport(recipients);
+ $('privacy').innerHTML=p.staysPrivate.map(x=>`<li><b>Private:</b> ${x}</li>`).join('')
+  +p.selectivelyDisclosable.map(x=>`<li><b>Selective:</b> ${x}</li>`).join('');
+}
+$('add').onclick=()=>{recipients.push({name:'Agent',address:'',amount:50});render();};
+$('cap').addEventListener('input',update);
+let account=null;
+$('connect').onclick=async()=>{
+ if(!window.ethereum){$('status').textContent='No injected wallet found. Install a wallet to continue.';return;}
+ const accounts=await ethereum.request({method:'eth_requestAccounts'});account=accounts[0];
+ try{await ethereum.request({method:'wallet_switchEthereumChain',params:[{chainId:'0x38'}]});}catch(e){}
+ $('connect').textContent=account.slice(0,6)+'…'+account.slice(-4);
+ $('status').textContent='Wallet connected on BNB Chain.';
+};
+$('prepare').onclick=()=>{
+ const errors=validateBatch(recipients);
+ if(errors.length){$('status').textContent='Fix the batch first: '+errors[0];return;}
+ if(!account){$('status').textContent='Connect your wallet first. The mainnet deposit needs your signature.';return;}
+ $('status').textContent='Batch ready. Mainnet private send starts only after you confirm the exact amount.';
+};
+render();
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(!reduced&&window.Lenis){const lenis=new Lenis({lerp:.08});const raf=t=>{lenis.raf(t);requestAnimationFrame(raf)};requestAnimationFrame(raf);}
+if(!reduced&&window.gsap){gsap.registerPlugin(ScrollTrigger);
+ gsap.from('.card',{y:34,opacity:0,duration:.8,stagger:.12,ease:'power3.out',scrollTrigger:{trigger:'.grid',start:'top 85%'}});}
+if(!reduced&&window.Typed)new Typed('#typed',{strings:['Private agent payroll.','Invisible cost structure.','Auditable when you choose.'],typeSpeed:42,backSpeed:22,loop:true});
+</script></body></html>
