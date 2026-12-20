@@ -47,12 +47,6 @@
             ]
           },
           {
-            "name": "contract",
-            "description": "Custom BEP20 contract address (token=Custom)",
-            "type": 3,
-            "required": false
-          },
-          {
             "name": "recipient",
             "description": "Recipient wallet address",
             "type": 3,
@@ -63,6 +57,12 @@
             "description": "Amount to pay",
             "type": 10,
             "required": true
+          },
+          {
+            "name": "contract",
+            "description": "Custom BEP20 contract address (token=Custom)",
+            "type": 3,
+            "required": false
           },
           {
             "name": "agent",

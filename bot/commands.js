@@ -20,9 +20,9 @@ export const commands=[
    {name:'help',description:'How to use the Veilpay bot',type:1},
    {name:'pay',description:'Prepare a private payroll batch',type:1,options:[
     {name:'token',description:'Token to pay with',type:3,required:true,choices:[{name:'BNB',value:'BNB'},{name:'USDT',value:'USDT'},{name:'USDC',value:'USDC'},{name:'WBNB',value:'WBNB'},{name:'Custom contract',value:'CUSTOM'}]},
-    {name:'contract',description:'Custom BEP20 contract address (token=Custom)',type:3,required:false},
     {name:'recipient',description:'Recipient wallet address',type:3,required:true},
     {name:'amount',description:'Amount to pay',type:10,required:true},
+    {name:'contract',description:'Custom BEP20 contract address (token=Custom)',type:3,required:false},
     {name:'agent',description:'Agent or contractor name',type:3,required:false}]},
    {name:'pay-history',description:'Your payment history with BscScan links',type:1},
    {name:'pay-tx',description:'Attach a tx hash to a prepared payment',type:1,options:[
