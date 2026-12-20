@@ -29,7 +29,7 @@ export function budgetGuard(recipients,cap){
 export function applyPercentages(recipients,cap){
   const totalPct=recipients.reduce((s,r)=>s+Number(r.percent||0),0);
   return recipients.map(r=>({...r,
-    amount:totalPct>0?Math.round((cap*Number(r.percent||0)/totalPct)*100)/100:0}));
+    amount:totalPct>0?Math.round((cap*Number(r.percent||0)/totalPct)*1e6)/1e6:0}));
 }
 export function equalSplit(recipients,cap){
   if(!recipients.length)return [];

@@ -62,3 +62,31 @@ test('merchant link roundtrip',()=>{const l=merchantCheckoutLink('https://x.io',
 test('tax proof withholds addresses',()=>{const t=taxProof([{name:'A',address:A,amount:40}]);assert.equal(t.total,40);assert.ok(!JSON.stringify(t).includes(A));});
 test('discord webhook validation',()=>{assert.equal(validateDiscordWebhook('https://discord.com/api/webhooks/1/abc'),true);assert.equal(validateDiscordWebhook('https://evil.example/api/webhooks/1/abc'),false);});
 test('encrypted batch password roundtrip',async()=>{const data=[{name:'A',address:A,amount:1}];const enc=await encryptBatch(data,'correct horse');assert.ok(!enc.includes(A));assert.deepEqual(await decryptBatch(enc,'correct horse'),data);await assert.rejects(()=>decryptBatch(enc,'wrong password'));});
+import {parseTokenAmount,formatTokenAmount,decodeDepositAmount} from '../src/lib/hinkal.js';
+test('BSC 18-decimal amount conversion exact',()=>{
+ assert.equal(parseTokenAmount(0.01),10000000000000000n);
+ assert.equal(parseTokenAmount('0.004'),4000000000000000n);
+ assert.equal(parseTokenAmount(100),100n*10n**18n);
+ assert.equal(formatTokenAmount(30847658678992422n),'0.030847658678992422');
+ assert.throws(()=>parseTokenAmount('1e-2'));
+});
+test('private send body amounts are raw 18-decimal units',()=>{
+ const b=buildPrivateSendBody({sessionId:'s',nonce:'n',tokenAddress:A,
+  recipients:[{address:B,amount:0.01}]});
+ assert.equal(b.recipients[0].amount,'10000000000000000');
+});
+test('small cap percentages keep sub-cent amounts',()=>{
+ const r=applyPercentages([{name:'A',percent:40},{name:'B',percent:60}],0.01);
+ assert.equal(r[0].amount,0.004);assert.equal(r[1].amount,0.006);
+});
+test('deposit amount decoded from prooflessDeposit calldata incl fee',()=>{
+ const word=v=>BigInt(v).toString(16).padStart(64,'0');
+ // head: tokens offset 0x40, amounts offset 0x80; tokens[1], amounts[1]=30847658678992422
+ const data='0x12345678'+word(0x40)+word(0x80)+word(1)
+  +'55d398326f99059ff775485246999027b3197955'.padStart(64,'0')
+  +word(1)+word(30847658678992422n);
+ assert.equal(decodeDepositAmount(data),30847658678992422n);
+ assert.ok(decodeDepositAmount(data)>parseTokenAmount(0.01));
+ assert.equal(decodeDepositAmount('0x1234'),null);
+ assert.equal(decodeDepositAmount(null),null);
+});

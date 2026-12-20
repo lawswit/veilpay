@@ -421,7 +421,7 @@ function budgetGuard(recipients,cap){
 function applyPercentages(recipients,cap){
   const totalPct=recipients.reduce((s,r)=>s+Number(r.percent||0),0);
   return recipients.map(r=>({...r,
-    amount:totalPct>0?Math.round((cap*Number(r.percent||0)/totalPct)*100)/100:0}));
+    amount:totalPct>0?Math.round((cap*Number(r.percent||0)/totalPct)*1e6)/1e6:0}));
 }
 function equalSplit(recipients,cap){
   if(!recipients.length)return [];
@@ -441,9 +441,41 @@ function percentageReport(recipients){
 // the connected wallet signs every step.
 const HINKAL_API='https://api.hinkal.io';
 const BNB_CHAIN_ID=56;
+// BSC USDT/USDC/WBNB use 18 decimals: 0.01 = 10000000000000000 raw units.
+// Exact string conversion, never floats.
+function parseTokenAmount(value,decimals=18){
+  const s=String(value).trim();
+  if(!/^\d+(\.\d+)?$/.test(s))throw new Error('Invalid token amount: '+value);
+  const [whole,frac='']=s.split('.');
+  if(frac.length>decimals)throw new Error('Too many decimal places: '+value);
+  return BigInt(whole)*10n**BigInt(decimals)+BigInt(frac.padEnd(decimals,'0')||'0');
+}
+function formatTokenAmount(raw,decimals=18){
+  const v=BigInt(raw),base=10n**BigInt(decimals);
+  const whole=v/base,frac=(v%base).toString().padStart(decimals,'0').replace(/0+$/,'');
+  return frac?whole+'.'+frac:String(whole);
+}
+// prooflessDeposit(address[],uint256[] amounts,...) pulls sum(amounts) via
+// transferFrom. That sum is batch total + Hinkal fee, MORE than the batch
+// total, so approving only the batch total reverts with
+// "BEP20: transfer amount exceeds allowance". Decode the exact deposit
+// amount from the calldata and approve exactly that.
+function decodeDepositAmount(data){
+  try{
+    if(!data||!data.startsWith('0x')||data.length<2+8+128)return null;
+    const hex=data.slice(10);
+    const word=i=>BigInt('0x'+hex.slice(i*64,(i+1)*64));
+    const amountsOffset=Number(word(1));
+    if(!Number.isSafeInteger(amountsOffset)||amountsOffset%32)return null;
+    const start=amountsOffset/32,len=Number(word(start));
+    if(!Number.isSafeInteger(len)||len<1||len>64)return null;
+    let sum=0n;for(let i=0;i<len;i++)sum+=word(start+1+i);
+    return sum>0n?sum:null;
+  }catch{return null;}
+}
 function buildPrivateSendBody({sessionId,nonce,tokenAddress,recipients}){
   return {sessionId,nonce,chainId:BNB_CHAIN_ID,tokenAddress,
-    recipients:recipients.map(r=>({address:r.address,amount:String(BigInt(Math.round(Number(r.amount)*1e6))*10n**12n)}))};
+    recipients:recipients.map(r=>({address:r.address,amount:String(parseTokenAmount(r.amount))}))};
 }
 async function createSession(fetchFn,walletAddress,signMessage){
  const secp=await import('https://esm.sh/@noble/curves@1/secp256k1');
@@ -842,7 +874,13 @@ $('prepare').onclick=async()=>{
    // deposit reverts with "transfer amount exceeds allowance".
    const spender=order.approvalAddress||order.spender||order.allowanceSpender||tx.to;
    if(!spender)throw new Error('Hinkal order did not include an approval spender');
-   const amountWei=BigInt(Math.round(total*1e6))*10n**12n;
+   const batchWei=parseTokenAmount(total);
+   const depositWei=decodeDepositAmount(tx.data)
+    ||(order.amountIn&&/^\d+$/.test(String(order.amountIn))?BigInt(order.amountIn):null)
+    ||batchWei;
+   const amountWei=depositWei>batchWei?depositWei:batchWei;
+   $('status').textContent='Deposit pulls '+formatTokenAmount(amountWei)+' '+tokenSymbol()
+    +' (batch '+total+' + Hinkal fee). Checking allowance...';
    const allowanceData='0xdd62ed3e'+account.slice(2).padStart(64,'0')+spender.slice(2).padStart(64,'0');
    const allowanceHex=await provider.request({method:'eth_call',params:[{to:token,data:allowanceData},'latest']});
    const allowance=BigInt(allowanceHex||'0x0');
@@ -867,7 +905,17 @@ $('prepare').onclick=async()=>{
     $('status').innerHTML='Approve tx confirmed: <a href="https://bscscan.com/tx/'+approveHash+'" target="_blank" rel="noopener">'+approveHash+'</a><br>Confirm the private deposit in your wallet...';
    }
   }
-  if(!approveHash)$('status').textContent='Confirm the private deposit in your wallet...';
+  // Simulate the exact deposit first: a revert here costs nothing and
+  // catches allowance/balance problems before the wallet popup.
+  $('status').textContent='Simulating private deposit...';
+  try{
+   await provider.request({method:'eth_call',params:[{from:account,to:tx.to,data:tx.data,
+    value:tx.value?('0x'+BigInt(tx.value).toString(16)):undefined},'latest']});
+  }catch(simErr){
+   throw new Error('Deposit simulation failed, nothing sent: '
+    +(simErr.data?.message||simErr.message||'revert'));
+  }
+  if(!approveHash)$('status').textContent='Simulation passed. Confirm the private deposit in your wallet...';
   toast('Confirm deposit transaction');
   const txHash=await provider.request({method:'eth_sendTransaction',params:[{
    from:account,to:tx.to,data:tx.data,
