@@ -29,3 +29,13 @@ test('equal split and percentage report',()=>{
  const r=equalSplit([{name:'A'},{name:'B'},{name:'C'},{name:'D'}],200);
  assert.equal(r[0].amount,50);assert.equal(percentageReport(r).valid,true);
 });
+import {handleWallet} from '../bot/commands.js';
+import {validateLinkedWallet,linkChallenge} from '../bot/wallet.js';
+test('discord wallet never asks private key',()=>{
+ const m=handleWallet().message;
+ assert.ok(m.includes('Link existing wallet'));
+ assert.ok(m.includes('Never paste a private key'));
+ assert.ok(linkChallenge('123','n').includes('123'));
+ assert.equal(validateLinkedWallet({address:A,signature:'0x'+'a'.repeat(130)}),true);
+ assert.equal(validateLinkedWallet({address:A,signature:'bad'}),false);
+});

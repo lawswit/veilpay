@@ -1,5 +1,5 @@
 import {Client,GatewayIntentBits,REST,Routes,SlashCommandBuilder} from 'discord.js';
-import {commands,handlePay,handlePrivacy} from './commands.js';
+import {commands,handlePay,handlePrivacy,handleWallet} from './commands.js';
 const token=process.env.DISCORD_TOKEN;
 const clientId=process.env.DISCORD_CLIENT_ID;
 if(!token||!clientId){console.error('Set DISCORD_TOKEN and DISCORD_CLIENT_ID. Never commit them.');process.exit(1);}
@@ -14,6 +14,8 @@ client.on('interactionCreate',async interaction=>{
    amount:interaction.options.getNumber('amount'),
    agent:interaction.options.getString('agent')||'Agent'});
   await interaction.reply({content:result.message,ephemeral:true});
+ }else if(sub==='wallet'){
+  await interaction.reply({content:handleWallet().message,ephemeral:true});
  }else if(sub==='privacy'){
   await interaction.reply({content:handlePrivacy().message,ephemeral:true});
  }else if(sub==='status'){
