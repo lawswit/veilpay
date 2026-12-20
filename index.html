@@ -41,7 +41,7 @@ a{color:var(--amber)}
 /* ---------- nav ---------- */
 nav{
   flex:0 0 56px;display:flex;align-items:center;justify-content:space-between;
-  padding:0 24px;border-bottom:1px solid var(--line);
+  padding:0 32px;border-bottom:1px solid var(--line);
   background:rgba(10,10,8,.85);backdrop-filter:blur(14px);z-index:5;
 }
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.16em;font-size:16px}
@@ -74,8 +74,8 @@ label input,label select{width:auto}
 /* ---------- layout ---------- */
 main{
   flex:1;min-height:0;display:grid;
-  grid-template-columns:308px minmax(0,1fr) 292px;
-  gap:16px;padding:16px 24px 20px;max-width:1600px;width:100%;margin:0 auto;
+  grid-template-columns:372px minmax(0,1fr) 348px;
+  gap:20px;padding:20px 32px 24px;max-width:1920px;width:100%;margin:0 auto;
 }
 .col{display:flex;flex-direction:column;gap:16px;min-height:0;min-width:0}
 .card{
@@ -112,13 +112,14 @@ h1{font-size:clamp(36px,3.4vw,50px);line-height:.98;letter-spacing:-.03em;font-w
 /* ---------- payroll ---------- */
 .payroll{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
 table{width:100%;border-collapse:collapse;table-layout:fixed}
+th:nth-child(4){text-align:right;padding-right:14px}
 th{
   text-align:left;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
   color:var(--faint);padding:8px 6px;border-bottom:1px solid var(--line);
 }
 td{padding:6px;border-bottom:1px solid var(--line);vertical-align:middle}
-td:first-child{width:23%} td:nth-child(2){width:41%} td:nth-child(3){width:13%}
-td:nth-child(4){width:15%;font-family:"JetBrains Mono",monospace;font-size:14px}
+td:first-child{width:24%} td:nth-child(2){width:44%} td:nth-child(3){width:8%}
+td:nth-child(4){width:12%;text-align:right;padding-right:14px;font-family:"JetBrains Mono",monospace;font-size:14px}
 td:last-child{width:8%;text-align:right}
 td input{padding:7px 10px;font-size:13.5px}
 td .ghost{padding:4px 10px;font-size:15px;line-height:1}
@@ -128,7 +129,7 @@ td .ghost{padding:4px 10px;font-size:15px;line-height:1}
 #tokenPicker{display:inline-flex;gap:6px;vertical-align:middle}
 .tokenBtn{display:inline-flex;align-items:center;gap:7px;padding:6px 13px;font-size:13px}
 .tokenBtn::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--amber)}
-#errors{color:var(--red);font-size:13px;margin-top:12px;min-height:19px}
+#errors{color:var(--muted);font-size:13px;margin-top:12px;min-height:19px}
 #holdings{color:var(--muted);font-size:13.5px;margin-top:6px}
 #holdings:empty{display:none}
 .action-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
@@ -146,6 +147,15 @@ details.tools[open] summary::before{content:"– "}
 #merchantQr,#privacySimResult,#orderHistory{color:var(--muted);font-size:13.5px;margin-top:12px;line-height:1.7;word-break:break-all}
 #merchantQr:empty,#privacySimResult:empty,#orderHistory:empty{display:none}
 
+.fill-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}
+.mini{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.mini h4{font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:var(--faint);margin-bottom:10px}
+#distBar{display:flex;height:10px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.06)}
+#distBar i{display:block;height:100%}
+#distLegend{margin-top:10px;display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--muted)}
+#distLegend b{color:var(--text);font-weight:600}
+.next-steps{list-style:none;display:flex;flex-direction:column;gap:7px;font-size:13px;color:var(--muted);line-height:1.5}
+.next-steps b{color:var(--amber);font-family:"JetBrains Mono",monospace;font-size:11px;margin-right:8px}
 .status-strip{margin-top:auto;padding-top:16px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 26px;color:var(--faint);font-size:11px;letter-spacing:.1em}
 /* ---------- summary column ---------- */
 .stat{font-size:42px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.05}
@@ -236,7 +246,7 @@ details.tools[open] summary::before{content:"– "}
       <div class="divider"></div>
 
       <div class="controls">
-        <label>Budget cap <input id="cap" type="number" max="100" value="1000" style="width:96px"></label>
+        <label>Budget cap <input id="cap" type="number" min="0" max="100" value="100" style="width:96px"></label>
         <label>Token
           <span id="tokenPicker">
             <button type="button" class="ghost tokenBtn" data-token="0x55d398326f99059fF775485246999027B3197955">USDT</button>
@@ -262,6 +272,16 @@ details.tools[open] summary::before{content:"– "}
         <span id="prepareReason" class="reason"></span>
       </div>
       <p id="status"></p>
+
+      <div class="fill-grid">
+        <div class="mini"><h4>Batch composition</h4><div id="distBar"></div><div id="distLegend"></div></div>
+        <div class="mini"><h4>What happens next</h4><ol class="next-steps">
+          <li><b>01</b>Sign the Hinkal session in your wallet.</li>
+          <li><b>02</b>Approve the exact token amount if allowance is short.</li>
+          <li><b>03</b>Confirm one private deposit for the whole batch.</li>
+          <li><b>04</b>Recipients withdraw privately, no sender link.</li>
+        </ol></div>
+      </div>
 
       <details class="tools">
         <summary>Batch tools &amp; advanced options</summary>
@@ -344,8 +364,8 @@ function validateBatch(recipients){
     if(!r.name?.trim())errors.push('Recipient name required');
     if(!/^0x[0-9a-fA-F]{40}$/.test(r.address||''))errors.push(`Invalid address for ${r.name||'recipient'}`);
     if(!(Number(r.amount)>0))errors.push(`Amount must be positive for ${r.name||'recipient'}`);
-    if(seen.has(r.address?.toLowerCase()))errors.push(`Duplicate address ${r.address}`);
-    seen.add(r.address?.toLowerCase());
+    if(r.address&&seen.has(r.address.toLowerCase()))errors.push(`Duplicate address ${r.address}`);
+    if(r.address)seen.add(r.address.toLowerCase());
   }
   return errors;
 }
@@ -450,7 +470,7 @@ function render(){
  $('rows').innerHTML=recipients.map((r,i)=>`<tr>
  <td><input data-i="${i}" data-k="name" value="${r.name}"></td>
  <td><input class="mono" data-i="${i}" data-k="address" placeholder="0x..." value="${r.address}"></td>
- <td><input type="number" data-i="${i}" data-k="percent" value="${r.percent}" style="width:80px"></td>
+ <td><input type="number" data-i="${i}" data-k="percent" value="${r.percent}" style="width:64px"></td>
  <td class="mono">${Number(r.amount).toLocaleString()}</td>
  <td><button class="ghost" data-del="${i}" aria-label="Remove recipient">×</button></td></tr>`).join('');
  document.querySelectorAll('#rows input').forEach(el=>el.addEventListener('input',()=>{
@@ -460,7 +480,15 @@ function render(){
 }
 function update(){
  const errors=validateBatch(recipients);
- $('errors').textContent=[...errors,percentageReport(recipients).message].join(' · ');
+ const pct=percentageReport(recipients);
+ const friendly=[...new Set(errors.map(e=>e.startsWith('Invalid address')?'Add a valid 0x address for each recipient':e))];
+ const notes=[...friendly,...(pct.valid?[]:[pct.message])];
+ $('errors').textContent=notes.join(' · ');
+ $('errors').style.color=errors.some(e=>!e.startsWith('Invalid address'))?'var(--red)':'var(--muted)';
+ const shades=['#f0b90b','#3ddc84','#7cc7ff','#ff9f6e','#c792ea','#ff6b5e'];
+ const tot=batchTotal(recipients)||1;
+ $('distBar').innerHTML=recipients.map((r,i)=>`<i style="width:${Math.max(0,Number(r.amount||0)/tot*100)}%;background:${shades[i%shades.length]}"></i>`).join('');
+ $('distLegend').innerHTML=recipients.map((r,i)=>`<span><b>${r.name||'Agent'}</b> · ${Number(r.percent||0)}% · ${Number(r.amount||0).toLocaleString()}</span>`).join('');
  $('total').textContent=batchTotal(recipients).toLocaleString();
  const g=budgetGuard(recipients,Number($('cap').value||0));
  const totalNow=batchTotal(recipients);
@@ -673,24 +701,49 @@ $('prepare').onclick=async()=>{
   const provider=window.ethereum||wcProvider;
   if(order.fee!==undefined)$('feeEstimate').textContent=
    'Hinkal fee: '+order.fee+' · Amount in: '+(order.amountIn||'')+' · Amount out: '+(order.amountOut||'');
-  if(order.approvalAddress&&token!=='native'){
-   $('status').textContent='Approve token spend in your wallet...';toast('Approve USDT spend');
-   const amountWei=BigInt(Math.round(total*1e6))*10n**12n;
-   const approveData='0x095ea7b3'+order.approvalAddress.slice(2).padStart(64,'0')
-    +amountWei.toString(16).padStart(64,'0');
-   const approveHash=await provider.request({method:'eth_sendTransaction',
-    params:[{from:account,to:token,data:approveData}]});
-   $('status').innerHTML='Approval tx: <a href="https://bscscan.com/tx/'+approveHash+'" target="_blank" rel="noopener">'+approveHash+'</a>';
-   toast('Approval submitted '+approveHash.slice(0,10)+'…','ok');
-  }
-  $('status').textContent='Confirm the private deposit in your wallet...';
-  toast('Confirm deposit transaction');
   const tx=order.txData||{};
+  let approveHash=null;
+  if(token!=='native'){
+   // BEP20 deposit pulls via transferFrom: allowance must cover the exact
+   // amount and the approve must be mined before deposit, otherwise the
+   // deposit reverts with "transfer amount exceeds allowance".
+   const spender=order.approvalAddress||order.spender||order.allowanceSpender||tx.to;
+   if(!spender)throw new Error('Hinkal order did not include an approval spender');
+   const amountWei=BigInt(Math.round(total*1e6))*10n**12n;
+   const allowanceData='0xdd62ed3e'+account.slice(2).padStart(64,'0')+spender.slice(2).padStart(64,'0');
+   const allowanceHex=await provider.request({method:'eth_call',params:[{to:token,data:allowanceData},'latest']});
+   const allowance=BigInt(allowanceHex||'0x0');
+   if(allowance<amountWei){
+    $('status').textContent='Allowance is short. Approve the exact amount in your wallet...';
+    toast('Approve exact token amount');
+    const approveData='0x095ea7b3'+spender.slice(2).padStart(64,'0')
+     +amountWei.toString(16).padStart(64,'0');
+    approveHash=await provider.request({method:'eth_sendTransaction',
+     params:[{from:account,to:token,data:approveData}]});
+    $('status').innerHTML='Approve tx: <a href="https://bscscan.com/tx/'+approveHash+'" target="_blank" rel="noopener">'+approveHash+'</a><br>Waiting for approval confirmation before deposit...';
+    toast('Approval submitted '+approveHash.slice(0,10)+'…','ok');
+    let receipt=null;
+    for(let i=0;i<90&&!receipt;i++){
+     receipt=await provider.request({method:'eth_getTransactionReceipt',params:[approveHash]});
+     if(!receipt)await new Promise(r=>setTimeout(r,2000));
+    }
+    if(!receipt)throw new Error('Approval not confirmed yet. Wait for the approve tx, then prepare again.');
+    if(receipt.status!=='0x1')throw new Error('Approval transaction reverted. No deposit was sent.');
+    const afterHex=await provider.request({method:'eth_call',params:[{to:token,data:allowanceData},'latest']});
+    if(BigInt(afterHex||'0x0')<amountWei)throw new Error('Allowance still below the batch amount after approval. No deposit was sent.');
+    $('status').innerHTML='Approve tx confirmed: <a href="https://bscscan.com/tx/'+approveHash+'" target="_blank" rel="noopener">'+approveHash+'</a><br>Confirm the private deposit in your wallet...';
+   }
+  }
+  if(!approveHash)$('status').textContent='Confirm the private deposit in your wallet...';
+  toast('Confirm deposit transaction');
   const txHash=await provider.request({method:'eth_sendTransaction',params:[{
    from:account,to:tx.to,data:tx.data,
    value:tx.value?('0x'+BigInt(tx.value).toString(16)):undefined,
    gas:tx.gasLimit?('0x'+BigInt(tx.gasLimit).toString(16)):undefined}]});
-  $('status').innerHTML='Private send submitted. Order '+(order.orderId||'')+' · Tx <a href="https://bscscan.com/tx/'+txHash+'" target="_blank" rel="noopener">'+txHash+'</a>';
+  $('status').innerHTML='Private send submitted. Order '+(order.orderId||'')
+   +(approveHash?'<br>Approve tx: <a href="https://bscscan.com/tx/'+approveHash+'" target="_blank" rel="noopener">'+approveHash+'</a>':'')
+   +'<br>Deposit tx: <a href="https://bscscan.com/tx/'+txHash+'" target="_blank" rel="noopener">'+txHash+'</a>'
+   +'<br><span id="orderStatus"></span>';
   toast('Private send submitted','ok');
   notifyDiscord('Veilpay order '+(order.orderId||'')+' submitted. Tx https://bscscan.com/tx/'+txHash).catch(()=>{});
   const hist=JSON.parse(localStorage.getItem('veilpayOrders')||'[]');
@@ -702,7 +755,8 @@ $('prepare').onclick=async()=>{
     const r=await fetch(HINKAL_API+'/private-send/'+order.orderId+'?'+q,
      {headers:{'x-hinkal-request-signature':sig}});
     if(r.ok){const j=await r.json();
-     $('status').innerHTML+='<br>Order status: '+j.status;
+     const line=document.getElementById('orderStatus');
+     if(line&&line.dataset.status!==j.status){line.dataset.status=j.status;line.textContent='Order status: '+j.status;}
      if(j.status==='completed'||j.status==='failed'){clearInterval(poll);
       toast('Order '+j.status,j.status==='completed'?'ok':'err');notifyDiscord('Veilpay order '+order.orderId+' '+j.status).catch(()=>{});}}
    }catch(e){clearInterval(poll);}
