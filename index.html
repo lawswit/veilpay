@@ -119,6 +119,11 @@ input:focus,select:focus{outline:2px solid #f0b90b;outline-offset:1px}
 <label>Approvals <input id="approvals" type="number" min="1" max="5" value="1" style="width:64px"></label>
 <input id="discordWebhook" placeholder="Discord webhook for order alerts" style="flex:1"></p>
 <div id="merchantQr" class="muted"></div>
+<p class="row"><label>History token <select id="historyFilter">
+<option value="">All tokens</option><option>USDT</option><option>USDC</option>
+<option>WBNB</option><option>BNB</option></select></label>
+<button class="ghost" id="privacySim">Privacy simulation</button></p>
+<div id="privacySimResult" class="muted"></div>
 <div id="orderHistory" class="muted" style="margin-top:16px"></div>
 </section>
 <aside>
@@ -314,7 +319,9 @@ function download(name,content,type='text/plain'){
  a.download=name;a.click();URL.revokeObjectURL(a.href);
 }
 function renderHistory(){
- const list=JSON.parse(localStorage.getItem('veilpayOrders')||'[]');
+ let list=JSON.parse(localStorage.getItem('veilpayOrders')||'[]');
+ const f=$('historyFilter')?$('historyFilter').value:'';
+ if(f)list=list.filter(o=>(o.token||'').includes(f)||o.status.includes(f));
  $('orderHistory').innerHTML=list.length?'<b>Order history</b><br>'+list.slice(-8).reverse()
   .map(o=>o.time+' · '+o.orderId+' · '+o.total+' · '+o.status).join('<br>'):'';
 }
@@ -337,9 +344,16 @@ $('taxProof').onclick=()=>{download('veilpay-tax-proof.json',JSON.stringify({
  generatedAt:new Date().toISOString(),chain:'BNB Chain mainnet',total:batchTotal(recipients),
  recipients:recipients.map(r=>({name:r.name,amount:r.amount})),note:'Addresses withheld'},null,2),
  'application/json');toast('Tax proof exported','ok');};
+$('privacySim').onclick=()=>{const p=privacyReport(recipients);
+ $('privacySimResult').innerHTML='<b>Before sending:</b> public chain sees one deposit of '+
+ batchTotal(recipients)+'. Private: '+p.staysPrivate.join(', ')+
+ '. Selective: '+p.selectivelyDisclosable.join(', ')+'.';
+ toast('Privacy simulation ready','ok');};
+$('historyFilter').onchange=()=>renderHistory();
 $('merchantLink').onclick=()=>{const link=location.origin+location.pathname+
  '?pay='+batchTotal(recipients)+'&token='+$('token').value;
- $('merchantQr').innerHTML='Merchant checkout: <a href="'+link+'">'+link+'</a>';
+ $('merchantQr').innerHTML='Merchant checkout: <a href="'+link+'">'+link+'</a><br>'+
+  '<img alt="Merchant payment QR" width="160" height="160" src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data='+encodeURIComponent(link)+'">';
  toast('Merchant link ready','ok');};
 $('exportBatch').onclick=()=>{
  const csv='name,address,percent,amount\n'+recipients
