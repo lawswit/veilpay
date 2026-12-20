@@ -1,148 +1,336 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%230b0c0e%27/%3E%3Cpath d=%27M14 14h12l6 24 6-24h12L34 52H30z%27 fill=%27%23e8b10e%27/%3E%3C/svg%3E"><title>Veilpay — Private Agent Treasury on BNB Chain</title>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<title>Veilpay — Private Agent Treasury on BNB Chain</title>
 <meta name="description" content="Pay AI agents and contractors privately on BNB Chain with Hinkal. Competitors cannot read your cost structure.">
-<link rel="preconnect" href="https://cdn.jsdelivr.net"><link rel="preconnect" href="https://api.hinkal.io">
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f0b90b'/%3E%3Cpath d='M14 14h12l6 24 6-24h12L34 52H30z' fill='%230a0a08'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://api.hinkal.io">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0b0c0e;--panel:#131518;--line:#262a30;--text:#f2efe6;--muted:#9aa1ab;--amber:#e8b10e;--green:#3ddc84;--red:#ff6b5e}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Outfit,system-ui,sans-serif}
-body::before{content:"";position:fixed;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:44px 44px;pointer-events:none}
-nav{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;padding:16px 5vw;background:rgba(11,12,14,.82);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
-.logo{font-weight:800;letter-spacing:.14em}.logo span{color:var(--amber)}
-button{background:var(--amber);color:#111;border:0;border-radius:999px;padding:14px 28px;font-size:17px;font-weight:700;cursor:pointer;font-family:inherit}
-button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
-main{max-width:1440px;margin:auto;padding:0 4vw 100px;position:relative;font-size:18px}
-.hero{padding:72px 0 30px}.badge{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:5px 14px;color:var(--muted);font-size:14px}
-.badge i{width:8px;height:8px;border-radius:50%;background:var(--green)}
-h1{font-size:clamp(46px,8vw,104px);line-height:.94;margin:22px 0 14px;max-width:10ch}
-h1 .word{display:inline-block;overflow:hidden;vertical-align:bottom}h1 .word span{display:inline-block}
-.lede{color:var(--muted);font-size:20px;max-width:62ch;line-height:1.55}
-#typed{font-family:"JetBrains Mono",monospace;color:var(--amber);min-height:24px}
-.card{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--amber);border-radius:20px;padding:34px;margin:26px 0;box-shadow:10px 10px 0 rgba(0,0,0,.35)}
-.grid{display:grid;grid-template-columns:1.6fr .8fr;gap:28px;align-items:start}@media(max-width:980px){.grid{grid-template-columns:1fr}table{display:block;overflow-x:auto;white-space:nowrap}h1{font-size:clamp(44px,13vw,72px)}}
-table{width:100%;border-collapse:collapse}td,th{padding:14px 10px;font-size:17px;border-bottom:1px solid var(--line);text-align:left}
-input{background:#0e1013;border:1px solid var(--line);border-radius:12px;color:var(--text);padding:14px;width:100%;font-family:inherit;font-size:17px;min-width:0}
-.mono{font-family:"JetBrains Mono",monospace}.muted{color:var(--muted)}.ok{color:var(--green)}.err{color:var(--red)}
-.stat{font-size:52px;font-weight:800}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-ul{line-height:1.9;color:var(--muted)}li b{color:var(--text)}
+/* Veilpay — Dark Instrument */
+:root{
+  --bg:#0a0a08; --panel:#121210; --panel-2:#171714;
+  --line:rgba(255,255,255,.09); --line-strong:rgba(255,255,255,.16);
+  --text:#f5f1e6; --muted:#a39e8f; --faint:#6f6a5c;
+  --amber:#f0b90b; --amber-dim:rgba(240,185,11,.12);
+  --green:#3ddc84; --red:#ff6b5e;
+  --radius:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--bg);
+  background-image:linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px);
+  background-size:44px 44px;
+  color:var(--text);
+  font-family:Outfit,system-ui,sans-serif;
+  font-size:15px;line-height:1.45;
+  display:flex;flex-direction:column;overflow:hidden;
+}
+::selection{background:var(--amber);color:#0a0a08}
 :focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.mono{font-family:"JetBrains Mono",monospace}
+.muted{color:var(--muted)} .ok{color:var(--green)} .err{color:var(--red)}
+a{color:var(--amber)}
+
+/* ---------- nav ---------- */
+nav{
+  flex:0 0 56px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 24px;border-bottom:1px solid var(--line);
+  background:rgba(10,10,8,.85);backdrop-filter:blur(14px);z-index:5;
+}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.16em;font-size:16px}
+.logo span{color:var(--amber)}
+.nav-right{display:flex;align-items:center;gap:16px}
+.nav-tag{color:var(--faint);font-family:"JetBrains Mono",monospace;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+
+/* ---------- buttons & inputs ---------- */
+button{
+  font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;
+  background:var(--amber);color:#141005;border:1px solid var(--amber);
+  border-radius:999px;padding:9px 18px;
+  transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease,color .16s ease;
+}
+button:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 8px 22px rgba(240,185,11,.22)}
+button:active:not(:disabled){transform:translateY(0)}
+button:disabled{cursor:not-allowed;opacity:.45}
+button.ghost{background:transparent;color:var(--text);border-color:var(--line-strong);box-shadow:none}
+button.ghost:hover:not(:disabled){border-color:var(--amber);color:var(--amber);box-shadow:none}
+button.small{padding:6px 13px;font-size:13px}
+input,select{
+  background:var(--bg);border:1px solid var(--line-strong);border-radius:9px;
+  color:var(--text);font-family:inherit;font-size:14px;padding:8px 11px;min-width:0;width:100%;
+}
+input:focus,select:focus{outline:none;border-color:var(--amber);box-shadow:0 0 0 3px var(--amber-dim)}
+input[type=number]{font-family:"JetBrains Mono",monospace}
+label{color:var(--muted);font-size:13px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+label input,label select{width:auto}
+
+/* ---------- layout ---------- */
+main{
+  flex:1;min-height:0;display:grid;
+  grid-template-columns:308px minmax(0,1fr) 292px;
+  gap:16px;padding:16px 24px 20px;max-width:1600px;width:100%;margin:0 auto;
+}
+.col{display:flex;flex-direction:column;gap:16px;min-height:0;min-width:0}
+.card{
+  background:var(--panel);border:1px solid var(--line);
+  border-radius:var(--radius);padding:18px 20px;
+}
+.card.accent{border-left:3px solid var(--amber)}
+.card h2{font-size:19px;font-weight:700;letter-spacing:-.01em}
+.card h3{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+.card-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:4px}
+.card-sub{color:var(--muted);font-size:13.5px;margin-bottom:14px}
+
+/* ---------- hero column ---------- */
+.hero{padding:6px 4px 0}
+.badge{white-space:nowrap;font-size:11.5px;
+  display:inline-flex;align-items:center;gap:8px;
+  border:1px solid rgba(240,185,11,.4);color:var(--amber);
+  border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:600;
+}
+.badge i{width:7px;height:7px;border-radius:50%;background:var(--green);flex:0 0 auto}
+#typed{font-family:"JetBrains Mono",monospace;color:var(--amber);font-size:13px;min-height:20px;margin:16px 0 6px}
+h1{font-size:clamp(36px,3.4vw,50px);line-height:.98;letter-spacing:-.03em;font-weight:800}
+.lede{color:var(--muted);font-size:15px;line-height:1.6;margin-top:14px}
+.steps{list-style:none;counter-reset:step;display:flex;flex-direction:column;gap:11px}
+.steps li{counter-increment:step;display:flex;gap:12px;color:var(--muted);font-size:13.5px;line-height:1.5}
+.steps li::before{
+  content:counter(step,decimal-leading-zero);flex:0 0 auto;
+  font-family:"JetBrains Mono",monospace;font-size:11px;color:var(--amber);
+  border:1px solid rgba(240,185,11,.35);border-radius:6px;
+  width:26px;height:22px;display:grid;place-items:center;margin-top:1px;
+}
+.steps b{color:var(--text);font-weight:600}
+
+/* ---------- payroll ---------- */
+.payroll{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th{
+  text-align:left;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--faint);padding:8px 6px;border-bottom:1px solid var(--line);
+}
+td{padding:6px;border-bottom:1px solid var(--line);vertical-align:middle}
+td:first-child{width:23%} td:nth-child(2){width:41%} td:nth-child(3){width:13%}
+td:nth-child(4){width:15%;font-family:"JetBrains Mono",monospace;font-size:14px}
+td:last-child{width:8%;text-align:right}
+td input{padding:7px 10px;font-size:13.5px}
+td .ghost{padding:4px 10px;font-size:15px;line-height:1}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 0}
+.divider{height:1px;background:var(--line);margin:16px 0}
+.controls{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center}
+#tokenPicker{display:inline-flex;gap:6px;vertical-align:middle}
+.tokenBtn{display:inline-flex;align-items:center;gap:7px;padding:6px 13px;font-size:13px}
+.tokenBtn::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--amber)}
+#errors{color:var(--red);font-size:13px;margin-top:12px;min-height:19px}
+#holdings{color:var(--muted);font-size:13.5px;margin-top:6px}
+#holdings:empty{display:none}
+.action-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.reason{color:var(--amber);font-size:13px}
+#signStatus,#status{color:var(--muted);font-size:13.5px;margin-top:8px;word-break:break-all}
+#signStatus:empty,#status:empty{display:none}
+#prepare{padding:11px 24px;font-size:15px}
+details.tools{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+details.tools summary{cursor:pointer;color:var(--amber);font-weight:600;font-size:13.5px;letter-spacing:.04em;list-style:none}
+details.tools summary::before{content:"+ ";font-family:"JetBrains Mono",monospace}
+details.tools[open] summary::before{content:"– "}
+.tools-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.advanced{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;margin-top:14px}
+.advanced input[type=text]{flex:1;min-width:180px;width:auto}
+#merchantQr,#privacySimResult,#orderHistory{color:var(--muted);font-size:13.5px;margin-top:12px;line-height:1.7;word-break:break-all}
+#merchantQr:empty,#privacySimResult:empty,#orderHistory:empty{display:none}
+
+.status-strip{margin-top:auto;padding-top:16px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 26px;color:var(--faint);font-size:11px;letter-spacing:.1em}
+/* ---------- summary column ---------- */
+.stat{font-size:42px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.05}
+#budget{color:var(--muted);font-size:13.5px;margin-top:8px}
+.kv{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.kv:last-child{border-bottom:0}
+.kv span:first-child{color:var(--faint)}
+.kv span:last-child{text-align:right;color:var(--text)}
+#privacy{list-style:none;display:flex;flex-direction:column;gap:9px;font-size:13.5px;color:var(--muted);line-height:1.45}
+#privacy b{color:var(--amber);font-weight:600}
+
+/* ---------- toasts ---------- */
+#toasts{position:fixed;right:20px;bottom:20px;z-index:99;display:flex;flex-direction:column;gap:10px;max-width:min(400px,90vw)}
+.toast{
+  background:rgba(23,23,20,.95);backdrop-filter:blur(12px);
+  border:1px solid var(--line-strong);border-left:3px solid var(--amber);
+  border-radius:12px;padding:12px 16px;font-size:14px;
+  box-shadow:0 16px 40px rgba(0,0,0,.5);animation:toastIn .3s ease;
+}
+.toast.ok{border-left-color:var(--green)} .toast.err{border-left-color:var(--red)}
+.toast.out{opacity:0;transform:translateX(20px);transition:.3s}
+@keyframes toastIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+/* ---------- responsive ---------- */
+@media(max-width:1180px){
+  main{grid-template-columns:264px minmax(0,1fr) 252px;gap:12px;padding:12px 16px 16px}
+  h1{font-size:36px}
+}
+@media(max-width:940px){
+  body{overflow:auto}
+  main{display:flex;flex-direction:column;height:auto}
+  .payroll{overflow:visible}
+  .nav-tag{display:none}
+  table{display:block;overflow-x:auto}
+}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<nav>
+  <div class="logo">
+    <svg width="28" height="28" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#f0b90b"/><path d="M14 14h12l6 24 6-24h12L34 52H30z" fill="#0a0a08"/></svg>
+    VEIL<span>PAY</span>
+  </div>
+  <div class="nav-right">
+    <span class="nav-tag">BNB Chain · Hinkal</span>
+    <button id="connect">Connect Wallet</button>
+  </div>
+</nav>
 
-button{transition:transform .18s cubic-bezier(.34,1.56,.64,1),box-shadow .18s,opacity .18s}
-button:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 10px 28px rgba(232,177,14,.28)}
-button:active:not(:disabled){transform:translateY(0) scale(.97)}
-button:disabled{cursor:not-allowed}
-.ghost:hover:not(:disabled){border-color:var(--amber);color:var(--amber)}
-#toasts{position:fixed;right:22px;bottom:22px;z-index:99;display:flex;flex-direction:column;gap:10px;max-width:min(420px,90vw)}
-.toast{background:rgba(18,20,24,.92);backdrop-filter:blur(14px);border:1px solid var(--line);border-left:3px solid var(--amber);
-border-radius:14px;padding:14px 18px;color:var(--text);font-size:15px;box-shadow:0 18px 44px rgba(0,0,0,.5);
-animation:toastIn .35s cubic-bezier(.34,1.56,.64,1)}
-.toast.ok{border-left-color:#3ddc84}.toast.err{border-left-color:#ff5c5c}
-.toast.out{opacity:0;transform:translateX(24px);transition:.3s}
-@keyframes toastIn{from{opacity:0;transform:translateY(16px) scale(.96)}to{opacity:1;transform:none}}
-
-html,body{height:100vh;overflow:hidden}
-main{height:calc(100vh - 64px);display:grid;grid-template-columns:1fr 1.4fr;gap:18px;align-items:start;padding:18px 28px;overflow:hidden}
-.hero{padding:10px 0}.hero h1{font-size:clamp(38px,4.5vw,64px)}
-.lede{font-size:16px}.steps{display:none}
-.card{max-height:calc(100vh - 100px);overflow:hidden;padding:20px}
-.card h2{font-size:26px;margin:0 0 4px}
-th,td{padding:6px}input{padding:8px;font-size:15px}
-button{padding:9px 14px;font-size:14px}
-.stat{font-size:34px}.grid{gap:10px}
-@media(max-width:980px){html,body{overflow:auto}main{display:block;height:auto}}
-
-.tools{margin:10px 0}.tools summary{cursor:pointer;color:#e8b10e;font-weight:700}
-.tools .row{flex-wrap:wrap;gap:8px;margin-top:10px}
-main{grid-template-columns:.9fr 1.5fr .7fr}
-.card input{min-width:0}
-table{table-layout:fixed}td:first-child{width:24%}td:nth-child(2){width:38%}
-td:nth-child(3){width:14%}td:nth-child(4){width:12%}td:last-child{width:12%}
-
-/* Dark Instrument */
-body{background:#0a0a08;background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:44px 44px}
-nav{backdrop-filter:blur(14px);background:#0a0a08cc;border-bottom:1px solid #ffffff14}
-.card{background:#121210;border:1px solid #ffffff14;border-left:3px solid #f0b90b;border-radius:18px;box-shadow:14px 14px 0 #00000055}
-.hero h1{letter-spacing:-.04em;line-height:.92}
-.badge{border:1px solid #f0b90b55;color:#f0b90b;border-radius:999px;padding:6px 12px}
-button{border-radius:999px;transition:transform .18s,box-shadow .18s}
-button:hover{transform:translateY(-2px);box-shadow:0 10px 24px #00000066}
-input,select{background:#0a0a08;border:1px solid #ffffff22;border-radius:10px;color:#f5f1e6}
-input:focus,select:focus{outline:2px solid #f0b90b;outline-offset:1px}
-.stat{font-variant-numeric:tabular-nums}
-</style></head><body>
-<nav><div class="logo"><svg width="30" height="30" viewBox="0 0 64 64" style="vertical-align:-6px;margin-right:8px"><rect width="64" height="64" rx="14" fill="#e8b10e"/><path d="M14 14h12l6 24 6-24h12L34 52H30z" fill="#0b0c0e"/></svg>VEIL<span>PAY</span></div><div class="row"><span class="muted">BNB Chain · Hinkal</span><button id="connect">◉ Connect Wallet</button></div></nav>
 <main>
-<section class="hero">
-<p><span class="badge"><i></i>Private transactions on BNB Chain mainnet</span></p>
-<p id="typed"></p>
-<h1 id="headline">Pay agents. Reveal nothing.</h1>
-<p class="lede">Veilpay is a private treasury for AI agent workforces. One order pays many agents and contractors through Hinkal private routing, so competitors cannot read your cost structure, vendor list, or compensation from the chain. Auditors still get selective proof.</p>
-</section>
-<div class="grid">
-<section class="card reveal"><h2>Private payroll batch</h2>
-<p class="muted">Add recipients. Validation, totals, and the privacy report update as you type.</p>
-<table><thead><tr><th>Agent</th><th>Address</th><th>%</th><th>Amount</th><th></th></tr></thead><tbody id="rows"></tbody></table>
-<p class="row"><button class="ghost" id="add">+ Add recipient</button>
+  <!-- left: pitch + flow -->
+  <div class="col">
+    <section class="hero">
+      <span class="badge"><i></i>Private transactions on BNB Chain mainnet</span>
+      <p id="typed">Private agent payroll.</p>
+      <h1>Pay agents.<br>Reveal nothing.</h1>
+      <p class="lede">Veilpay is a private treasury for AI agent workforces. One order pays many agents and contractors through Hinkal private routing, so competitors cannot read your cost structure, vendor list, or compensation from the chain. Auditors still get selective proof.</p>
+    </section>
+    <section class="card">
+      <h3>How the flow works</h3>
+      <ol class="steps">
+        <li><span><b>Connect and authorize.</b> Your wallet signs a Hinkal session. Keys never leave the wallet.</span></li>
+        <li><span><b>Prepare one order.</b> Veilpay sends the batch to Hinkal Private Send on BNB Chain.</span></li>
+        <li><span><b>Deposit publicly, withdraw privately.</b> Funds enter the privacy pool; recipients are paid without a visible sender link.</span></li>
+        <li><span><b>Disclose selectively.</b> Export proof for an auditor without exposing the whole treasury.</span></li>
+      </ol>
+    </section>
+  </div>
 
-<input id="batchFile" type="file" accept=".csv" hidden>
+  <!-- center: payroll -->
+  <div class="col">
+    <section class="card accent payroll">
+      <div class="card-head"><h2>Private payroll batch</h2></div>
+      <p class="card-sub">Add recipients. Validation, totals, and the privacy report update as you type.</p>
 
+      <table>
+        <thead><tr><th>Agent</th><th>Address</th><th>%</th><th>Amount</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
 
+      <div class="toolbar">
+        <button class="ghost small" id="add">+ Add recipient</button>
+        <button class="ghost small" id="equal">Equal split</button>
+        <input id="batchFile" type="file" accept=".csv" hidden>
+      </div>
 
+      <div class="divider"></div>
 
+      <div class="controls">
+        <label>Budget cap <input id="cap" type="number" max="100" value="1000" style="width:96px"></label>
+        <label>Token
+          <span id="tokenPicker">
+            <button type="button" class="ghost tokenBtn" data-token="0x55d398326f99059fF775485246999027B3197955">USDT</button>
+            <button type="button" class="ghost tokenBtn" data-token="0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d">USDC</button>
+            <button type="button" class="ghost tokenBtn" data-token="0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c">WBNB</button>
+            <button type="button" class="ghost tokenBtn" data-token="native">BNB</button>
+          </span>
+        </label>
+        <input type="hidden" id="token" value="0x55d398326f99059fF775485246999027B3197955">
+      </div>
 
+      <p id="errors"></p>
+      <div id="holdings"></div>
 
+      <div class="action-row">
+        <button class="ghost" id="signProof" disabled>Sign ownership proof</button>
+        <span id="signReason" class="reason">Sign unavailable: Connect Wallet first</span>
+      </div>
+      <p id="signStatus"></p>
 
+      <div class="action-row">
+        <button id="prepare">Prepare private send</button>
+        <span id="prepareReason" class="reason"></span>
+      </div>
+      <p id="status"></p>
 
+      <details class="tools">
+        <summary>Batch tools &amp; advanced options</summary>
+        <div class="tools-grid">
+          <button class="ghost small" id="importBatch">Import batch</button>
+          <button class="ghost small" id="csvTemplate">CSV template</button>
+          <button class="ghost small" id="exportBatch">Export batch CSV</button>
+          <button class="ghost small" id="exportDisclosure">Auditor disclosure</button>
+          <button class="ghost small" id="saveTemplate">Save template</button>
+          <button class="ghost small" id="loadTemplate">Load template</button>
+          <button class="ghost small" id="addressBook">Address book</button>
+          <button class="ghost small" id="encryptBatch">Encrypt batch</button>
+          <button class="ghost small" id="taxProof">Tax proof</button>
+          <button class="ghost small" id="merchantLink">Merchant link</button>
+          <button class="ghost small" id="privacySim">Privacy simulation</button>
+        </div>
+        <div class="advanced">
+          <label>Schedule
+            <select id="schedule">
+              <option value="once">Once</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+            </select>
+          </label>
+          <label>Approvals <input id="approvals" type="number" min="1" max="5" value="1" style="width:60px"></label>
+          <label>History token
+            <select id="historyFilter">
+              <option value="">All tokens</option><option>USDT</option><option>USDC</option>
+              <option>WBNB</option><option>BNB</option>
+            </select>
+          </label>
+        </div>
+        <div class="advanced">
+          <input id="discordWebhook" type="text" placeholder="Discord webhook for order alerts">
+          <button class="ghost small" id="testWebhook">Test webhook</button>
+        </div>
+        <div id="merchantQr"></div>
+        <div id="privacySimResult"></div>
+        <div id="orderHistory"></div>
+      </details>
+      <div class="status-strip mono">
+        <span>CHAIN 56 · BNB MAINNET</span><span>ROUTING · HINKAL PRIVATE SEND</span><span>KEYS · NEVER LEAVE WALLET</span>
+      </div>
+    </section>
+  </div>
 
-<details class="tools"><summary>Tools</summary><div class="row"><button class="ghost" id="importBatch">⇪ Import batch</button><button class="ghost" id="csvTemplate">⇩ CSV template</button><button class="ghost" id="exportBatch">⇩ Export batch CSV</button><button class="ghost" id="exportDisclosure">⇩ Auditor disclosure</button><button class="ghost" id="saveTemplate">Save template</button><button class="ghost" id="loadTemplate">Load template</button><button class="ghost" id="addressBook">Address book</button><button class="ghost" id="encryptBatch">Encrypt batch</button><button class="ghost" id="taxProof">Tax proof</button><button class="ghost" id="merchantLink">Merchant link</button></div></details>
-<button class="ghost" id="equal">% Equal split</button>
-<label>Budget cap <input id="cap" type="number" max="100" value="1000" style="width:120px"></label>
-<span>Token <span id="tokenPicker" style="display:inline-flex;gap:8px;vertical-align:middle">
-<button type="button" class="ghost tokenBtn" data-token="0x55d398326f99059fF775485246999027B3197955"><img src="https://s2.coinmarketcap.com/static/img/coins/64x64/825.png" alt="USDT" width="22" height="22" style="vertical-align:-5px"> USDT</button>
-<button type="button" class="ghost tokenBtn" data-token="0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d"><img src="https://s2.coinmarketcap.com/static/img/coins/64x64/3408.png" alt="USDC" width="22" height="22" style="vertical-align:-5px"> USDC</button>
-<button type="button" class="ghost tokenBtn" data-token="0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c"><img src="https://s2.coinmarketcap.com/static/img/coins/64x64/1839.png" alt="WBNB" width="22" height="22" style="vertical-align:-5px"> WBNB</button>
-<button type="button" class="ghost tokenBtn" data-token="native"><img src="https://s2.coinmarketcap.com/static/img/coins/64x64/1839.png" alt="BNB" width="22" height="22" style="vertical-align:-5px"> BNB</button>
-</span></span><input type="hidden" id="token" value="0x55d398326f99059fF775485246999027B3197955"></p>
-<p id="errors" class="err"></p>
-<div id="holdings" class="muted" style="margin:14px 0"></div>
-<p class="row"><button class="ghost" id="signProof" disabled>✍ Sign ownership proof</button>
-<span id="signReason" class="muted" style="color:#e8b10e">Sign unavailable: Connect Wallet first</span></p>
-<p id="signStatus" class="muted"></p>
-<p class="row"><button id="prepare">➤ Prepare private send</button><span id="status" class="muted"></span></p>
-<p id="prepareReason" class="muted" style="color:#e8b10e"></p>
-<p id="usdValue" class="muted"></p><p id="feeEstimate" class="muted"></p>
-<p class="row"><label>Schedule <select id="schedule">
-<option value="once">Once</option><option value="weekly">Weekly</option>
-<option value="monthly">Monthly</option></select></label>
-<label>Approvals <input id="approvals" type="number" min="1" max="5" value="1" style="width:64px"></label>
-<input id="discordWebhook" placeholder="Discord webhook for order alerts" style="flex:1">
-<button class="ghost" id="testWebhook">Test webhook</button></p>
-<div id="merchantQr" class="muted"></div>
-<p class="row"><label>History token <select id="historyFilter">
-<option value="">All tokens</option><option>USDT</option><option>USDC</option>
-<option>WBNB</option><option>BNB</option></select></label>
-<button class="ghost" id="privacySim">Privacy simulation</button></p>
-<div id="privacySimResult" class="muted"></div>
-<div id="orderHistory" class="muted" style="margin-top:16px"></div>
-</section>
-<aside>
-<section class="card reveal"><h3>Batch total</h3><div class="stat" id="total">0</div><p class="muted" id="budget"></p></section>
-<section class="card reveal"><h3>What stays private</h3><ul id="privacy"></ul></section>
-</aside></div>
-<section class="card reveal"><h2>How the flow works</h2>
-<ul>
-<li><b>Connect and authorize.</b> Your wallet signs a Hinkal session. Keys never leave the wallet.</li>
-<li><b>Prepare one order.</b> Veilpay sends the batch to Hinkal Private Send on BNB Chain.</li>
-<li><b>Deposit publicly, withdraw privately.</b> Funds enter the privacy pool, recipients are paid without a visible sender link.</li>
-<li><b>Disclose selectively.</b> Export proof for an auditor without exposing the whole treasury.</li>
-</ul></section>
+  <!-- right: summary + privacy -->
+  <div class="col">
+    <section class="card accent">
+      <h3>Batch total</h3>
+      <div class="stat" id="total">0</div>
+      <p id="budget"></p>
+      <div class="divider"></div>
+      <div class="kv"><span>Value</span><span id="usdValue"></span></div>
+      <div class="kv"><span>Fee</span><span id="feeEstimate"></span></div>
+    </section>
+    <section class="card">
+      <h3>What stays private</h3>
+      <ul id="privacy"></ul>
+    </section>
+    <section class="card">
+      <h3>Network</h3>
+      <div class="kv"><span>Chain</span><span>BNB Chain mainnet</span></div>
+      <div class="kv"><span>Chain ID</span><span class="mono">56</span></div>
+      <div class="kv"><span>Privacy routing</span><span>Hinkal</span></div>
+      <div class="kv"><span>Disclosure</span><span>Selective, auditor-ready</span></div>
+    </section>
+  </div>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/typed.js@2.1.0"></script>
 <div id="toasts" aria-live="polite"></div>
 <script type="module">
 window.toast=(msg,kind='')=>{const t=document.createElement('div');t.className='toast '+kind;t.textContent=msg;
@@ -264,7 +452,7 @@ function render(){
  <td><input class="mono" data-i="${i}" data-k="address" placeholder="0x..." value="${r.address}"></td>
  <td><input type="number" data-i="${i}" data-k="percent" value="${r.percent}" style="width:80px"></td>
  <td class="mono">${Number(r.amount).toLocaleString()}</td>
- <td><button class="ghost" data-del="${i}">× Remove</button></td></tr>`).join('');
+ <td><button class="ghost" data-del="${i}" aria-label="Remove recipient">×</button></td></tr>`).join('');
  document.querySelectorAll('#rows input').forEach(el=>el.addEventListener('input',()=>{
   recipients[el.dataset.i][el.dataset.k]=el.dataset.k==='percent'?Number(el.value):el.value;recipients=applyPercentages(recipients,Number($('cap').value||0));render();}));
  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{recipients.splice(b.dataset.del,1);render();update();});
@@ -280,9 +468,9 @@ function update(){
  const isBnb=tokenNow==='native'||tokenNow.toLowerCase().includes('bb4cdb');
  const usd=isBnb?totalNow*(window.bnbUsd||0):totalNow;
  if($('feeEstimate'))$('feeEstimate').textContent=
-  'Estimated fee: shown by Hinkal order before deposit · Gas paid in BNB';
+  'Shown by Hinkal before deposit · gas in BNB';
  if($('usdValue'))$('usdValue').textContent=window.bnbUsd||!isBnb?
-  'Batch value: $'+usd.toFixed(4)+(isBnb?' (BNB $'+Number(window.bnbUsd).toLocaleString()+')':'')+' · Minimum $0.01':'Fetching BNB price...';
+  '$'+usd.toFixed(4)+(isBnb?' (BNB $'+Number(window.bnbUsd).toLocaleString()+')':'')+' · min $0.01':'Fetching BNB price...';
  const reasons=[];
  if(errors.length)reasons.push(errors[0]);
  if(!account)reasons.push('Connect Wallet first');
@@ -428,7 +616,7 @@ async function loadHoldings(){
    else{const data='0x70a08231'+account.slice(2).padStart(64,'0');
     raw=await ethereum.request({method:'eth_call',params:[{to:addr,data},'latest']});}
    const amount=Number(BigInt(raw))/10**dec;
-   rows.push(`<span style="margin-right:18px"><img src="https://s2.coinmarketcap.com/static/img/coins/64x64/${icon}.png" width="20" height="20" style="vertical-align:-4px"> ${symbol} <b>${amount.toLocaleString(undefined,{maximumFractionDigits:6})}</b></span>`);
+   rows.push(`<span style="margin-right:18px"> ${symbol} <b>${amount.toLocaleString(undefined,{maximumFractionDigits:6})}</b></span>`);
   }catch(e){rows.push(symbol+' unavailable');}
  }
  $('holdings').innerHTML='<b>Your holdings:</b> '+rows.join('');
