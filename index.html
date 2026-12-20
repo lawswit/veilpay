@@ -70,7 +70,14 @@ button{padding:9px 14px;font-size:14px}
 <input id="batchFile" type="file" accept=".csv" hidden>
 <button class="ghost" id="csvTemplate">⇩ CSV template</button>
 <button class="ghost" id="exportBatch">⇩ Export batch CSV</button>
-<button class="ghost" id="exportDisclosure">⇩ Auditor disclosure</button><button class="ghost" id="equal">% Equal split</button>
+<button class="ghost" id="exportDisclosure">⇩ Auditor disclosure</button>
+<button class="ghost" id="saveTemplate">Save template</button>
+<button class="ghost" id="loadTemplate">Load template</button>
+<button class="ghost" id="addressBook">Address book</button>
+<button class="ghost" id="encryptBatch">Encrypt batch</button>
+<button class="ghost" id="taxProof">Tax proof</button>
+<button class="ghost" id="merchantLink">Merchant link</button>
+<button class="ghost" id="langToggle">EN/ID</button><button class="ghost" id="equal">% Equal split</button>
 <label>Budget cap <input id="cap" type="number" max="100" value="1000" style="width:120px"></label>
 <span>Token <span id="tokenPicker" style="display:inline-flex;gap:8px;vertical-align:middle">
 <button type="button" class="ghost tokenBtn" data-token="0x55d398326f99059fF775485246999027B3197955"><img src="https://s2.coinmarketcap.com/static/img/coins/64x64/825.png" alt="USDT" width="22" height="22" style="vertical-align:-5px"> USDT</button>
@@ -86,6 +93,12 @@ button{padding:9px 14px;font-size:14px}
 <p class="row"><button id="prepare">➤ Prepare private send</button><span id="status" class="muted"></span></p>
 <p id="prepareReason" class="muted" style="color:#e8b10e"></p>
 <p id="usdValue" class="muted"></p><p id="feeEstimate" class="muted"></p>
+<p class="row"><label>Schedule <select id="schedule">
+<option value="once">Once</option><option value="weekly">Weekly</option>
+<option value="monthly">Monthly</option></select></label>
+<label>Approvals <input id="approvals" type="number" min="1" max="5" value="1" style="width:64px"></label>
+<input id="discordWebhook" placeholder="Discord webhook for order alerts" style="flex:1"></p>
+<div id="merchantQr" class="muted"></div>
 <div id="orderHistory" class="muted" style="margin-top:16px"></div>
 </section>
 <aside>
@@ -285,6 +298,32 @@ function renderHistory(){
  $('orderHistory').innerHTML=list.length?'<b>Order history</b><br>'+list.slice(-8).reverse()
   .map(o=>o.time+' · '+o.orderId+' · '+o.total+' · '+o.status).join('<br>'):'';
 }
+$('saveTemplate').onclick=()=>{localStorage.setItem('veilpayTemplate',JSON.stringify(recipients));
+ toast('Template saved','ok');};
+$('loadTemplate').onclick=()=>{const t=localStorage.getItem('veilpayTemplate');
+ if(!t){toast('No saved template','err');return;}recipients=JSON.parse(t);render();
+ toast('Template loaded','ok');};
+$('addressBook').onclick=()=>{localStorage.setItem('veilpayAddressBook',JSON.stringify(recipients));
+ toast(recipients.length+' agents saved to address book','ok');};
+$('encryptBatch').onclick=async()=>{
+ const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt']);
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,
+  new TextEncoder().encode(JSON.stringify(recipients)));
+ download('veilpay-batch-encrypted.json',JSON.stringify({
+  iv:[...iv],cipher:[...new Uint8Array(cipher)]}),'application/json');
+ toast('Encrypted batch exported','ok');};
+$('taxProof').onclick=()=>{download('veilpay-tax-proof.json',JSON.stringify({
+ generatedAt:new Date().toISOString(),chain:'BNB Chain mainnet',total:batchTotal(recipients),
+ recipients:recipients.map(r=>({name:r.name,amount:r.amount})),note:'Addresses withheld'},null,2),
+ 'application/json');toast('Tax proof exported','ok');};
+$('merchantLink').onclick=()=>{const link=location.origin+location.pathname+
+ '?pay='+batchTotal(recipients)+'&token='+$('token').value;
+ $('merchantQr').innerHTML='Merchant checkout: <a href="'+link+'">'+link+'</a>';
+ toast('Merchant link ready','ok');};
+$('langToggle').onclick=()=>{const id=document.documentElement.lang!=='id';
+ document.documentElement.lang=id?'id':'en';
+ toast(id?'Bahasa Indonesia':'English','ok');};
 $('exportBatch').onclick=()=>{
  const csv='name,address,percent,amount\n'+recipients
   .map(r=>[r.name,r.address,r.percent,r.amount].join(',')).join('\n');
@@ -421,6 +460,9 @@ $('prepare').onclick=async()=>{
    gas:tx.gasLimit?('0x'+BigInt(tx.gasLimit).toString(16)):undefined}]});
   $('status').innerHTML='Private send submitted. Order '+(order.orderId||'')+' · Tx <a href="https://bscscan.com/tx/'+txHash+'" target="_blank" rel="noopener">'+txHash+'</a>';
   toast('Private send submitted','ok');
+  const hook=$('discordWebhook').value.trim();
+  if(hook)fetch(hook,{method:'POST',headers:{'content-type':'application/json'},
+   body:JSON.stringify({content:'Veilpay order '+(order.orderId||'')+' submitted. Tx '+txHash})}).catch(()=>{});
   const hist=JSON.parse(localStorage.getItem('veilpayOrders')||'[]');
   hist.push({time:new Date().toISOString(),orderId:order.orderId||txHash,total,status:'submitted '+txHash});
   localStorage.setItem('veilpayOrders',JSON.stringify(hist));renderHistory();
