@@ -127,7 +127,7 @@ test('main menu embed has Telegram-style navigation buttons',()=>{
   const menu=mainMenu();
   assert.match(menu.embeds[0].title,/Veilpay/);
   assert.match(menu.embeds[0].description,/Pay agents\. Reveal nothing/);
-  for(const label of ['Pay','Status','Templates','Alerts','Privacy','Wallet','Help'])
+  for(const label of ['Wallet','Pay','Status','Help'])
     assert.ok(labelsOf(menu).includes(label),label);
   const link=buttonsOf(menu).find(b=>b.style===5);
   assert.equal(link.url,'https://lawswit.github.io/veilpay/');
@@ -244,9 +244,12 @@ test('wallet import detects balance, send USDT signs and broadcasts mock',async(
 });
 
 test('wallet menu buttons and modals route',async()=>{
-  const screen=sectionMenu('wallet');
-  for(const label of ['Generate','Import','Balance','Send','Export','Delete'])
-    assert.ok(labelsOf(screen).includes(label),label);
+  // No wallet: only Generate/Import/Help/Menu.
+  assert.deepEqual(labelsOf(sectionMenu('wallet')),
+    ['Generate','Import','Help','⬅ Menu']);
+  const screen=sectionMenu('wallet',{hasWallet:true,address:A});
+  assert.deepEqual(labelsOf(screen),
+    ['Balance','Receive','Send','Export','Delete','⬅ Menu']);
   assert.deepEqual(routeButton('veilpay:wallet'),{action:'show',section:'wallet'});
   assert.deepEqual(routeButton('veilpay:run:wallet-balance'),{action:'run',command:'wallet-balance'});
   assert.deepEqual(MODALS['wallet-send']().components.map(r=>r.components[0].custom_id),
@@ -325,12 +328,34 @@ test('swap BNB to USDT quotes and broadcasts mock',async()=>{
   assert.equal(bad.ok,false);
 });
 
-test('wallet menu has all tool buttons within Discord limits',()=>{
-  const screen=sectionMenu('wallet');
-  assert.ok(screen.components.length<=5);
-  assert.ok(screen.components.every(r=>r.components.length<=5));
-  for(const label of ['Generate','Import','Balance','Receive QR','Send','Batch pay','Swap','History','Wallets','Switch','Settings','Gas','Backup','Restore','Price alert','Schedule','Schedules','Execute','Export','Delete'])
-    assert.ok(labelsOf(screen).includes(label),label);
+test('wallet menu simple state-aware, advanced tools slash-only',()=>{
+  for(const ctx of [{},{hasWallet:true,address:A}]){
+    const screen=sectionMenu('wallet',ctx);
+    assert.ok(screen.components.length<=2);
+    assert.ok(buttonsOf(screen).length<=6);
+    for(const label of ['Batch pay','Swap','History','Wallets','Switch','Settings','Gas','Backup','Restore','Price alert','Schedule','Schedules','Execute'])
+      assert.ok(!labelsOf(screen).includes(label),label);
+  }
   const subs=commands[0].options.map(o=>o.name);
   assert.ok(subs.length<=25,'Discord subcommand limit');
+});
+
+
+test('slow button defers instantly then edits original (no 3s timeout)',async()=>{
+  const store=createStore(null);
+  const calls=[];
+  const fetchFn=async(url,opts)=>{calls.push({url,opts});return {ok:true,status:200};};
+  const res=await handleInteraction(store,{type:3,user:{id:'slow1'},
+    application_id:'app1',token:'tok1',
+    data:{custom_id:'veilpay:run:wallet-balance'}},fetchFn);
+  assert.equal(res.type,6,'deferred update ack');
+  await new Promise(r=>setTimeout(r,30));
+  assert.equal(calls.length,1);
+  assert.match(calls[0].url,/webhooks\/app1\/tok1\/messages\/@original/);
+  assert.equal(calls[0].opts.method,'PATCH');
+  assert.match(calls[0].opts.body,/No wallet yet/);
+  // State-aware via interaction: no wallet -> Generate only.
+  const w=await handleInteraction(store,{type:3,user:{id:'slow1'},
+    data:{custom_id:'veilpay:wallet'}});
+  assert.deepEqual(labelsOf(w.data),['Generate','Import','Help','⬅ Menu']);
 });

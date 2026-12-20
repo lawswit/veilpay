@@ -118,8 +118,40 @@ const pong = () => ({type: 1});
 const message = payload => ({type: 4, data: {...payload, flags: EPHEMERAL}});
 const update = payload => ({type: 7, data: payload});
 const modalResponse = data => ({type: 9, data});
+// Discord requires an ack within 3s. Slow commands (RPC, webhook,
+// price) defer first, then edit the original message through the
+// interaction webhook (interaction token, no bot token needed).
+const SLOW = new Set(['status','alerts-set','alerts-test','wallet-generate',
+  'wallet-import','wallet-balance','wallet-send','wallet-history',
+  'wallet-batch','wallet-swap','gas','price','schedule-execute']);
+export const isSlow = c => SLOW.has(c);
+async function editOriginal(interaction, payload, fetchFn = fetch) {
+  const url = `https://discord.com/api/v10/webhooks/${interaction.application_id}/${interaction.token}/messages/@original`;
+  const r = await fetchFn(url, {method: 'PATCH',
+    headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)});
+  if (!r.ok) throw new Error('followup ' + r.status);
+}
+function defer(store, interaction, command, userId, opt, fromMessage, fetchFn) {
+  // Fire and forget after the ack is sent by the HTTP handler.
+  setImmediate(async () => {
+    try {
+      const result = await runCommand(store, command, userId, opt);
+      await editOriginal(interaction, resultPayload(command, result), fetchFn);
+    } catch (e) {
+      console.error('Deferred failed:', command, e.message);
+      try { await editOriginal(interaction,
+        resultScreen('⚠️ Something failed', 'Try again in a moment.'), fetchFn); }
+      catch {}
+    }
+  });
+  return fromMessage ? {type: 6} : {type: 5, data: {flags: EPHEMERAL}};
+}
+const walletCtx = (store, userId) => {
+  const w = store.getWallet ? store.getWallet(userId) : null;
+  return {hasWallet: !!w, address: w?.address};
+};
 
-export async function handleInteraction(store, interaction) {
+export async function handleInteraction(store, interaction, fetchFn = fetch) {
   const userId = interaction.member?.user?.id || interaction.user?.id || 'unknown';
 
   // PING: Discord endpoint verification.
@@ -131,12 +163,14 @@ export async function handleInteraction(store, interaction) {
     const name = sub?.name;
     if (name === 'menu') return message(mainMenu());
     if (name === 'help') return message(sectionMenu('help'));
-    if (name === 'wallet') return message(sectionMenu('wallet'));
+    if (name === 'wallet') return message(sectionMenu('wallet', walletCtx(store, userId)));
     if (MODALS[name]) return modalResponse(MODALS[name]());
     const opt = {};
     for (const o of sub?.options || []) opt[o.name] = o.value;
     opt.agent = opt.agent || 'Agent';
     opt.cap = opt.cap ?? 100;
+    if (isSlow(name) && interaction.token && interaction.application_id)
+      return defer(store, interaction, name, userId, opt, false, fetchFn);
     const result = await runCommand(store, name, userId, opt);
     return message(resultPayload(name, result));
   }
@@ -147,7 +181,9 @@ export async function handleInteraction(store, interaction) {
       routeButton(interaction.data?.custom_id);
     if (action === 'modal') return modalResponse(MODALS[modal]());
     if (action === 'show')
-      return update(section === 'menu' ? mainMenu() : sectionMenu(section));
+      return update(section === 'menu' ? mainMenu() : sectionMenu(section, walletCtx(store, userId)));
+    if (isSlow(command) && interaction.token && interaction.application_id)
+      return defer(store, interaction, command, userId, {}, true, fetchFn);
     const result = await runCommand(store, command, userId);
     return update(resultPayload(command, result));
   }
@@ -165,6 +201,9 @@ export async function handleInteraction(store, interaction) {
       opt[k] = Number.isFinite(v) ? v : (k === 'cap' ? 100 : NaN);
     }
     opt.agent = opt.agent || 'Agent';
+    if (isSlow(command) && interaction.token && interaction.application_id)
+      return defer(store, interaction, command, userId, opt,
+        !!interaction.message, fetchFn);
     const result = await runCommand(store, command, userId, opt);
     // Modal opened from a button carries the message: update it.
     return interaction.message

@@ -33,14 +33,11 @@ export function mainMenu() {
     title: '🕶️ Veilpay',
     description:
       '**Pay agents. Reveal nothing.**\n' +
-      'One private order pays many AI agents and contractors through ' +
-      'Hinkal private routing on BNB Chain.\n\n' +
-      'Tap a button. All replies are private to you.',
+      'Private payments on BNB Chain. Tap a button.',
     components: [
-      row(btn('pay', 'Pay', 3, '💸'), btn('status', 'Status', 1, '🔎'),
-          btn('templates', 'Templates', 1, '🗂️'), btn('alerts', 'Alerts', 1, '🔔')),
-      row(btn('privacy', 'Privacy', 2, '🛡️'), btn('wallet', 'Wallet', 2, '👛'),
-          btn('help', 'Help', 2, '❓'), linkBtn('Open Veilpay ↗', APP_URL)),
+      row(btn('wallet', 'Wallet', 3, '👛'), btn('pay', 'Pay', 1, '💸'),
+          btn('status', 'Status', 1, '🔎')),
+      row(btn('help', 'Help', 2, '❓'), linkBtn('Open Veilpay ↗', APP_URL)),
     ],
   });
 }
@@ -96,42 +93,42 @@ const SECTIONS = {
       backRow(),
     ],
   }),
-  wallet: () => screen({
+  wallet: (ctx = {}) => ctx.hasWallet ? screen({
     title: '👛 Wallet',
     description:
-      'Generate or import a wallet, fund it, then send BNB/USDT.\n' +
+      (ctx.address ? '`' + ctx.address.slice(0, 6) + '…' + ctx.address.slice(-4) + '`\n' : '') +
+      'Hot wallet: small funds only.',
+    components: [
+      row(btn('run:wallet-balance', 'Balance', 1),
+          btn('run:wallet-receive', 'Receive', 1),
+          btn('modal:wallet-send', 'Send', 3)),
+      row(btn('modal:wallet-export', 'Export', 2),
+          btn('modal:wallet-delete', 'Delete', 4),
+          btn('menu', '⬅ Menu', 2)),
+    ],
+  }) : screen({
+    title: '👛 Wallet',
+    description: 'No wallet yet. Generate a new one or import yours.\n' +
       'Key is encrypted with your password. Hot wallet: small funds only.',
     components: [
-      row(btn('modal:wallet-generate', 'Generate', 3), btn('modal:wallet-import', 'Import', 1),
-          btn('run:wallet-balance', 'Balance', 1), btn('run:wallet-receive', 'Receive QR', 1)),
-      row(btn('modal:wallet-send', 'Send', 3), btn('modal:wallet-batch', 'Batch pay', 3),
-          btn('modal:wallet-swap', 'Swap', 1), btn('run:wallet-history', 'History', 2)),
-      row(btn('run:wallet-list', 'Wallets', 2), btn('modal:wallet-switch', 'Switch', 2),
-          btn('modal:wallet-settings', 'Settings', 2), btn('run:gas', 'Gas', 2)),
-      row(btn('modal:wallet-backup', 'Backup', 2), btn('modal:wallet-restore', 'Restore', 2),
-          btn('modal:price', 'Price alert', 2), btn('modal:schedule-add', 'Schedule', 2)),
-      row(btn('run:schedule-list', 'Schedules', 2), btn('modal:schedule-execute', 'Execute', 1),
-          btn('modal:wallet-export', 'Export', 2), btn('modal:wallet-delete', 'Delete', 4),
-          btn('menu', '⬅ Menu', 2)),
+      row(btn('modal:wallet-generate', 'Generate', 3),
+          btn('modal:wallet-import', 'Import', 1)),
+      row(btn('help', 'Help', 2), btn('menu', '⬅ Menu', 2)),
     ],
   }),
   help: () => screen({
     title: '❓ Help',
     description:
-      'Start with `/veilpay menu` and tap through the buttons.\n\n' +
-      '**Pay** prepare a payment · **Status** check or track an order · ' +
-      '**Templates** saved recipient splits · **Alerts** webhook ' +
-      'notifications · **Privacy** what stays private · **Wallet** generate, ' +
-      'import, balance, send, export.\n\n' +
-      'Every slash command still works too, e.g. `/veilpay status`, ' +
-      '`/veilpay template-list`. All replies are private to you.',
+      '**Wallet** generate/import, then balance, receive, send.\n' +
+      '**Pay** prepare a private payment. **Status** check an order.\n\n' +
+      'Advanced tools stay on slash commands, not buttons.',
     components: [backRow()],
   }),
 };
 
-export function sectionMenu(section) {
+export function sectionMenu(section, ctx = {}) {
   const build = SECTIONS[section];
-  return build ? build() : mainMenu();
+  return build ? build(ctx) : mainMenu();
 }
 
 // Result screen for a finished action, with a way back to its section

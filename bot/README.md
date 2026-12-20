@@ -11,11 +11,13 @@ ephemeral, so payroll details stay out of public channels.
 
 ## Navigation
 
-Run `/veilpay menu` for a Telegram-style button menu: an embed with
-**Pay / Status / Templates / Alerts** and **Privacy / Wallet / Help**
-buttons. Taps update the same private (ephemeral) message in place,
-inputs open modals instead of chat text, and every screen has a
-**⬅ Back to menu** button. Nothing is posted publicly.
+Run `/veilpay menu`. Buttons are simple and state-aware: main menu is
+**Wallet / Pay / Status / Help**. No wallet yet shows only
+**Generate / Import / Help**; with a wallet it shows
+**Balance / Receive / Send / Export / Delete**. Advanced tools
+(batch, swap, history, settings, backup, schedule) stay on slash
+commands, not buttons. Slow actions ack instantly and edit the
+message when done, so Discord never shows "didn't respond in time".
 
 ## Commands
 
@@ -38,7 +40,7 @@ All commands live under `/veilpay`:
 | `alerts-status` | Show your alert configuration (webhook masked) |
 | `alerts-off` | Delete your webhook from the bot store |
 | `privacy` | What stays private, what can be disclosed |
-| `wallet` | Wallet buttons: generate/import/balance/send/batch/swap/QR/history/settings/backup/price/schedule |
+| `wallet` | Simple wallet buttons, state-aware (advanced tools are slash-only) |
 | `wallet-balance` `wallet-list` `wallet-receive` `wallet-history` | Balance, wallets, QR, history |
 | `gas` `price` `schedule-list` | Gas tracker, price alert, schedules |
 

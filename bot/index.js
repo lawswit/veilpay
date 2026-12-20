@@ -106,7 +106,7 @@ client.on('interactionCreate',async interaction=>{
       if(sub==='help')
         return interaction.reply({...sectionMenu('help'),ephemeral:true});
       if(sub==='wallet')
-        return interaction.reply({...sectionMenu('wallet'),ephemeral:true});
+        return interaction.reply({...sectionMenu('wallet',{hasWallet:!!store.getWallet(userId),address:store.getWallet(userId)?.address}),ephemeral:true});
       if(MODALS[sub])
         return interaction.showModal(MODALS[sub]());
       const opt={
@@ -133,7 +133,7 @@ client.on('interactionCreate',async interaction=>{
       if(action==='modal')
         return interaction.showModal(MODALS[modal]());
       if(action==='show')
-        return interaction.update(section==='menu'?mainMenu():sectionMenu(section));
+        return interaction.update(section==='menu'?mainMenu():sectionMenu(section,{hasWallet:!!store.getWallet(userId),address:store.getWallet(userId)?.address}));
       await interaction.deferUpdate();
       const result=await runCommand(command,userId);
       return interaction.editReply(resultPayload(command,result));
