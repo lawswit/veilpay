@@ -284,7 +284,17 @@ $('prepare').onclick=async()=>{
  if(!account){$('status').textContent='Connect your wallet first, then prepare again.';$('connect').click();return;}
  const total=batchTotal(recipients);
  const token=$('token').value;
- if(!confirm(`Confirm private send of total ${total} to ${recipients.length} recipient(s) on BNB Chain mainnet? Your wallet will sign a Hinkal session. No funds move until you sign the deposit.`)){$('status').textContent='Cancelled. Nothing was sent.';return;}
+ if(!$('prepare').dataset.confirmed){
+  $('prepare').dataset.confirmed='1';
+  $('prepare').textContent='Confirm private send '+total+' to '+recipients.length+' recipient(s)';
+  $('prepareReason').textContent='Click Confirm again to sign the Hinkal session. No funds move until you sign the deposit.';
+  toast('Review amount, then click Confirm');
+  setTimeout(()=>{delete $('prepare').dataset.confirmed;
+   $('prepare').textContent='➤ Prepare private send';update();},15000);
+  return;
+ }
+ delete $('prepare').dataset.confirmed;
+ $('prepare').textContent='➤ Prepare private send';
  try{
   $('status').textContent='Step 1 of 3: authorizing Hinkal session in your wallet...';
   const signMessage=async message=>{
