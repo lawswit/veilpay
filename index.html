@@ -60,7 +60,7 @@ animation:toastIn .35s cubic-bezier(.34,1.56,.64,1)}
 <button class="ghost" id="csvTemplate">⇩ CSV template</button>
 <button class="ghost" id="exportBatch">⇩ Export batch CSV</button>
 <button class="ghost" id="exportDisclosure">⇩ Auditor disclosure</button><button class="ghost" id="equal">% Equal split</button>
-<label>Budget cap <input id="cap" type="number" value="1000" style="width:120px"></label>
+<label>Budget cap <input id="cap" type="number" max="100" value="1000" style="width:120px"></label>
 <span>Token <span id="tokenPicker" style="display:inline-flex;gap:8px;vertical-align:middle">
 <button type="button" class="ghost tokenBtn" data-token="0x55d398326f99059fF775485246999027B3197955"><img src="https://s2.coinmarketcap.com/static/img/coins/64x64/825.png" alt="USDT" width="22" height="22" style="vertical-align:-5px"> USDT</button>
 <button type="button" class="ghost tokenBtn" data-token="0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d"><img src="https://s2.coinmarketcap.com/static/img/coins/64x64/3408.png" alt="USDC" width="22" height="22" style="vertical-align:-5px"> USDC</button>
@@ -236,6 +236,7 @@ function update(){
  if(!account)reasons.push('Connect Wallet first');
  if(!g.withinCap)reasons.push('Total exceeds budget cap');
  if(usd<0.01)reasons.push('Minimum batch is $0.01, current $'+usd.toFixed(4));
+ if(Number($('cap').value||0)>100)reasons.push('Maximum budget cap is 100');
  $('prepareReason').textContent=reasons.length?'Prepare unavailable: '+reasons.join(' · '):'Ready to prepare. You will confirm the exact amount before signing.';
  $('prepare').disabled=reasons.length>0;
  $('prepare').style.opacity=reasons.length?'.45':'1';
