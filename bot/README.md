@@ -5,7 +5,10 @@ templates, track order status, and get webhook alerts when an order
 completes. Wallet tools are built in: generate/import/export, balance, send,
 batch pay, swap, QR receive, history, gas, whitelist + daily limit,
 encrypted backup/restore, price alert, scheduled pay, multi-wallet.
-Keys are stored only as AES-256-GCM ciphertext under your password.
+Keys are stored only as AES-256-GCM ciphertext under a server secret
+(`VEILPAY_BOT_SECRET` or `bot/.bot-secret`, chmod 600). No password column:
+Generate/Import need no password; Export/Delete/Backup ask you to type
+EXPORT/DELETE/BACKUP. Legacy password wallets migrate after unlock.
 Hot wallet: keep small funds here. No referral links anywhere. Every reply is
 ephemeral, so payroll details stay out of public channels.
 
@@ -27,7 +30,7 @@ All commands live under `/veilpay`:
 |---|---|
 | `menu` | Open the button menu (recommended) |
 | `help` | How to use the bot |
-| `pay recipient amount agent` | Prepare and validate a one-recipient private payroll batch |
+| `pay token recipient amount agent` | Prepare a one-recipient private payroll batch; token choice BNB or USDT |
 | `track order tx token amount` | Track an order from the web app so status and alerts work |
 | `status order` | Order status by order ID, or deposit status by tx hash (checked on BNB Chain) |
 | `template-save name recipients` | Save a batch template: `Name,0xAddress,percent; Name,0xAddress,percent` |
@@ -100,10 +103,10 @@ npm test
 ## Security rules
 
 - Import/export only through the private modal, never in chat text.
-  Key is encrypted at rest (AES-256-GCM + scrypt password), never logged.
-- Hot wallet risk: anyone with your Discord account + password can
+  Key is encrypted at rest (AES-256-GCM + server secret), never logged.
+- Hot wallet risk: anyone with your Discord account can
   send. Keep small funds, use whitelist + daily limit, back up offline.
-- Password cannot be recovered.
+- Keep `bot/.bot-secret` backed up with `data.json`; without it stored keys cannot be decrypted.
 - Bot token and webhook URLs are secrets: environment or secret
   manager only, never chat, never git.
 - If a webhook URL leaks, delete it in Discord channel settings and

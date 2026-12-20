@@ -109,7 +109,7 @@ const SECTIONS = {
   }) : screen({
     title: '👛 Wallet',
     description: 'No wallet yet. Generate a new one or import yours.\n' +
-      'Key is encrypted with your password. Hot wallet: small funds only.',
+      'No password needed. Hot wallet: small funds only.',
     components: [
       row(btn('modal:wallet-generate', 'Generate', 3),
           btn('modal:wallet-import', 'Import', 1)),
@@ -157,6 +157,7 @@ const modal = (id, title, fields) =>
 
 export const MODALS = {
   pay: () => modal('pay', 'New private payment', [
+    field('token', 'Token: BNB or USDT', { placeholder: 'USDT' }),
     field('recipient', 'Recipient wallet address', { placeholder: '0x…' }),
     field('amount', 'Amount', { placeholder: '10' }),
     field('agent', 'Agent or contractor name', { required: false, placeholder: 'Research Agent' }),
@@ -185,7 +186,6 @@ export const MODALS = {
   ]),
   'wallet-generate': () => modal('wallet-generate', 'Generate wallet', [
     field('name', 'Wallet name', { required: false, placeholder: 'Main' }),
-    field('password', 'Set password (min 8, do not forget)', { maxLength: 100 }),
   ]),
   'wallet-switch': () => modal('wallet-switch', 'Switch wallet', [
     field('number', 'Wallet number (see Wallets)', { placeholder: '1' }),
@@ -194,23 +194,20 @@ export const MODALS = {
     field('token', 'Token: BNB or USDT', { placeholder: 'USDT' }),
     field('total', 'Total amount', { placeholder: '100' }),
     field('recipients', 'Name,0xAddress,percent; ...', { style: 2, maxLength: 1000 }),
-    field('password', 'Wallet password', { maxLength: 100 }),
   ]),
   'wallet-swap': () => modal('wallet-swap', 'Swap BNB / USDT', [
     field('direction', 'Direction: BNB>USDT or USDT>BNB', { placeholder: 'BNB>USDT' }),
     field('amount', 'Amount', { placeholder: '0.01' }),
-    field('password', 'Wallet password', { maxLength: 100 }),
   ]),
   'wallet-settings': () => modal('wallet-settings', 'Whitelist + daily limit', [
     field('whitelist', 'Whitelist addresses (blank = off)', { style: 2, required: false, maxLength: 1000 }),
     field('dailyLimit', 'Daily limit per token (blank = off)', { required: false, placeholder: '50' }),
   ]),
   'wallet-backup': () => modal('wallet-backup', 'Encrypted backup', [
-    field('password', 'Wallet password', { maxLength: 100 }),
+    field('confirm', 'Type BACKUP to show backup', { placeholder: 'BACKUP' }),
   ]),
   'wallet-restore': () => modal('wallet-restore', 'Restore backup', [
     field('backup', 'Encrypted backup JSON', { style: 2, maxLength: 2000 }),
-    field('password', 'Backup password', { maxLength: 100 }),
   ]),
   price: () => modal('price', 'BNB price alert', [
     field('target', 'Target USD (blank = check now)', { required: false, placeholder: '900' }),
@@ -223,24 +220,21 @@ export const MODALS = {
   ]),
   'schedule-execute': () => modal('schedule-execute', 'Execute scheduled payment', [
     field('number', 'Schedule number', { placeholder: '1' }),
-    field('password', 'Wallet password', { maxLength: 100 }),
   ]),
   'wallet-import': () => modal('wallet-import', 'Import wallet', [
     field('name', 'Wallet name', { required: false, placeholder: 'Imported' }),
     field('key', 'Private key', { style: 2, maxLength: 100 }),
-    field('password', 'Set password (min 8, do not forget)', { maxLength: 100 }),
   ]),
   'wallet-send': () => modal('wallet-send', 'Send BNB or USDT', [
     field('token', 'Token: BNB or USDT', { placeholder: 'USDT' }),
     field('to', 'Recipient address', { placeholder: '0x…' }),
     field('amount', 'Amount', { placeholder: '0.01' }),
-    field('password', 'Wallet password', { maxLength: 100 }),
   ]),
   'wallet-export': () => modal('wallet-export', 'Export private key', [
-    field('password', 'Wallet password', { maxLength: 100 }),
+    field('confirm', 'Type EXPORT to show your key', { placeholder: 'EXPORT' }),
   ]),
   'wallet-delete': () => modal('wallet-delete', 'Delete wallet from bot', [
-    field('password', 'Wallet password', { maxLength: 100 }),
+    field('confirm', 'Type DELETE to remove this wallet', { placeholder: 'DELETE' }),
   ]),
   'alerts-set': () => modal('alerts-set', 'Set order alerts', [
     field('webhook', 'Discord webhook URL (secret)', { style: 2, maxLength: 500 }),

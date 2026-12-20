@@ -51,6 +51,7 @@ export function createStore(file){
     setWallet(id,wallet){const u=user(id);u.wallets.push(wallet);u.activeWallet=u.wallets.length-1;save();},
     getWallet(id){const u=user(id);return u.wallets[u.activeWallet]||null;},
     clearWallet(id){const u=user(id);u.wallets.splice(u.activeWallet,1);u.activeWallet=0;save();},
+    replaceWallet(id,wallet){const u=user(id);u.wallets[u.activeWallet]=wallet;save();},
     listWallets(id){return user(id).wallets;},
     setActiveWallet(id,index){const u=user(id);if(!u.wallets[index])return false;u.activeWallet=index;save();return true;},
     addHistory(id,item){const u=user(id);u.history.unshift(item);u.history=u.history.slice(0,50);save();},

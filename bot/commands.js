@@ -18,6 +18,7 @@ export const commands=[
    {name:'menu',description:'Open the Veilpay button menu',type:1},
    {name:'help',description:'How to use the Veilpay bot',type:1},
    {name:'pay',description:'Prepare a private payroll batch',type:1,options:[
+    {name:'token',description:'Token to pay with',type:3,required:true,choices:[{name:'BNB',value:'BNB'},{name:'USDT',value:'USDT'}]},
     {name:'recipient',description:'Recipient wallet address',type:3,required:true},
     {name:'amount',description:'Amount to pay',type:10,required:true},
     {name:'agent',description:'Agent or contractor name',type:3,required:false}]},
@@ -57,12 +58,15 @@ export const commands=[
    {name:'schedule-list',description:'List scheduled payments',type:1}
   ]}];
 
-export function handlePay({recipient,amount,agent='Agent'}){
+export function handlePay({recipient,amount,agent='Agent',token='USDT'}){
+ const symbol=String(token||'USDT').trim().toUpperCase();
+ if(!['BNB','USDT'].includes(symbol))
+  return {ok:false,message:'Token must be BNB or USDT.'};
  const batch=[{name:agent,address:recipient,amount}];
  const errors=validateBatch(batch);
  if(errors.length)return {ok:false,message:errors.join('\n')};
- return {ok:true,batch,total:batchTotal(batch),
-  message:`Private payroll prepared for ${agent}. Total ${batchTotal(batch)}. Open Veilpay to sign the BNB Chain deposit with your wallet: ${APP_URL}\nNo keys are handled by this bot.`};
+ return {ok:true,batch,total:batchTotal(batch),token:symbol,
+  message:`Private payroll prepared for ${agent}. Total ${batchTotal(batch)} ${symbol}. Open Veilpay to sign the BNB Chain deposit with your wallet: ${APP_URL}\nNo keys are handled by this bot.`};
 }
 
 export function handlePrivacy(){

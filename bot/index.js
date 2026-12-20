@@ -156,7 +156,7 @@ client.on('interactionCreate',async interaction=>{
         recipient:get('recipient'),amount:command==='wallet-send'?get('amount'):num('amount'),
         agent:get('agent')||'Agent',order:get('order'),tx:get('tx'),
         token:get('token'),name:get('name'),recipients:get('recipients'),
-        cap:num('cap')??100,webhook:get('webhook'),wallet:get('wallet'),password:get('password'),key:get('key'),to:get('to'),name:get('name'),number:get('number'),total:get('total'),direction:get('direction'),whitelist:get('whitelist'),dailyLimit:get('dailyLimit'),backup:get('backup'),target:get('target'),date:get('date'),recipients:get('recipients')
+        cap:num('cap')??100,webhook:get('webhook'),wallet:get('wallet'),confirm:get('confirm'),key:get('key'),to:get('to'),name:get('name'),number:get('number'),total:get('total'),direction:get('direction'),whitelist:get('whitelist'),dailyLimit:get('dailyLimit'),backup:get('backup'),target:get('target'),date:get('date'),recipients:get('recipients')
       };
       if(command==='pay'&&opt.amount===null)
         opt.amount=NaN; // validateBatch reports it cleanly

@@ -19,6 +19,22 @@
         "type": 1,
         "options": [
           {
+            "name": "token",
+            "description": "Token to pay with",
+            "type": 3,
+            "required": true,
+            "choices": [
+              {
+                "name": "BNB",
+                "value": "BNB"
+              },
+              {
+                "name": "USDT",
+                "value": "USDT"
+              }
+            ]
+          },
+          {
             "name": "recipient",
             "description": "Recipient wallet address",
             "type": 3,

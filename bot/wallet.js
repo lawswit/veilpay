@@ -1,12 +1,16 @@
 // Bot wallet: generate / import / export / balance / send on BNB Chain.
 // Simple for the user, strict underneath:
-// - Key is stored ONLY as AES-256-GCM ciphertext, key derived from the
-//   user's password with scrypt. Plaintext key never touches disk/log.
-// - Password is asked in an ephemeral modal for every sensitive action.
-// - Export shows the key once, ephemeral, after password check.
+// - No user password column (asdf request): key is stored ONLY as
+//   AES-256-GCM ciphertext under a server secret (env
+//   VEILPAY_BOT_SECRET, else bot/.bot-secret chmod 600, gitignored).
+//   Plaintext key never touches disk/log.
+// - Legacy wallets encrypted with a user password still unlock when a
+//   password is passed programmatically, then migrate to server secret.
+// - Export shows the key once, ephemeral, after typing EXPORT.
 // - Warning shown to users: a Discord bot wallet is a hot wallet.
 //   Keep small funds here, main funds in your own wallet app.
 import {createCipheriv,createDecipheriv,randomBytes,scryptSync} from 'node:crypto';
+import {existsSync,readFileSync,writeFileSync} from 'node:fs';
 import {addressFromKey,formatUnits,generatePrivateKey,parsePrivateKey,parseUnits,signLegacyTx} from './evm.js';
 import {BSC_RPC} from './orders.js';
 
@@ -30,9 +34,31 @@ function decryptKey(record,password){
   return parsePrivateKey(text);
  }catch{throw new Error('Wrong password.');}
 }
-function checkPassword(password){
- if(!password||String(password).length<8)
-  throw new Error('Password must be at least 8 characters. Do not forget it: it cannot be recovered.');
+let cachedSecret=null;
+function serverSecret(){
+ if(process.env.VEILPAY_BOT_SECRET)return process.env.VEILPAY_BOT_SECRET;
+ if(cachedSecret)return cachedSecret;
+ const file=new URL('./.bot-secret',import.meta.url).pathname;
+ try{
+  if(existsSync(file))cachedSecret=readFileSync(file,'utf8').trim();
+  if(!cachedSecret){
+   cachedSecret=randomBytes(32).toString('hex');
+   writeFileSync(file,cachedSecret,{mode:0o600});
+  }
+ }catch{cachedSecret=cachedSecret||'veilpay-dev-secret-change-me';}
+ return cachedSecret;
+}
+// Unlock active wallet: server secret first; legacy password wallets
+// migrate to the server secret after a correct password is supplied.
+function unlock(store,userId,w,password){
+ try{return decryptKey(w.enc,serverSecret());}catch{}
+ if(password){
+  const k=decryptKey(w.enc,password);
+  w.enc=encryptKey(k,serverSecret());
+  if(store.replaceWallet)store.replaceWallet(userId,w);
+  return k;
+ }
+ throw new Error('This wallet was created with a password. Import the key again (no password now) or export it from the old flow first.');
 }
 async function rpc(fetchFn,method,params){
  const res=await fetchFn(BSC_RPC,{method:'POST',headers:{'content-type':'application/json'},
@@ -68,22 +94,23 @@ async function fullBalanceText(fetchFn,address){
  const [b,price]=await Promise.all([balances(fetchFn,address),bnbPrice(fetchFn)]);
  return balanceText(address,b,price);
 }
-function saveWallet(store,userId,k,password,name){
+function saveWallet(store,userId,k,name){
  const address=addressFromKey(k);
- store.setWallet(userId,{name:name||`Wallet ${store.listWallets(userId).length+1}`,address,enc:encryptKey(k,password),createdAt:new Date().toISOString()});
+ store.setWallet(userId,{name:name||`Wallet ${store.listWallets(userId).length+1}`,address,enc:encryptKey(k,serverSecret()),createdAt:new Date().toISOString()});
  return address;
 }
 
-export async function handleWalletGenerate(store,userId,{password,name},fetchFn=fetch){
- checkPassword(password);
- const address=saveWallet(store,userId,generatePrivateKey(),password,name);
+export async function handleWalletGenerate(store,userId,{name}={},fetchFn=fetch){
+ const address=saveWallet(store,userId,generatePrivateKey(),name);
  let text=`New wallet created.\nWallet: \`${address}\``;
  try{text=await fullBalanceText(fetchFn,address);}catch{}
- return {ok:true,address,message:text+'\nKeep your password safe. Export the key and back it up offline.'};
+ return {ok:true,address,message:text+'\nExport the key and back it up offline.'};
 }
-export async function handleWalletImport(store,userId,{key,password,name},fetchFn=fetch){
- checkPassword(password);
- const address=saveWallet(store,userId,parsePrivateKey(key),password,name);
+export async function handleWalletImport(store,userId,{key,name},fetchFn=fetch){
+ let k;
+ try{k=parsePrivateKey(key);}
+ catch{return {ok:false,message:'Private key not valid. Paste the 64-character hex key (0x...), not a seed phrase or address.'};}
+ const address=saveWallet(store,userId,k,name);
  let text=`Wallet imported.\nWallet: \`${address}\``;
  try{text=await fullBalanceText(fetchFn,address);}catch{}
  return {ok:true,address,message:text};
@@ -93,16 +120,20 @@ export async function handleWalletBalance(store,userId,fetchFn=fetch){
  if(!w)return {ok:false,message:'No wallet yet. Tap Generate or Import.'};
  return {ok:true,address:w.address,message:await fullBalanceText(fetchFn,w.address)};
 }
-export function handleWalletExport(store,userId,{password}){
+export function handleWalletExport(store,userId,{password,confirm}={}){
  const w=store.getWallet(userId);
  if(!w)return {ok:false,message:'No wallet yet. Tap Generate or Import.'};
- const k=decryptKey(w.enc,password||'');
+ if(confirm!==undefined&&String(confirm).trim().toUpperCase()!=='EXPORT')
+  return {ok:false,message:'Type EXPORT to show your key.'};
+ const k=unlock(store,userId,w,password);
  return {ok:true,message:`Your private key (only you see this, save it offline, never share):\n||0x${k.toString(16).padStart(64,'0')}||\nWallet: \`${w.address}\``};
 }
-export function handleWalletDelete(store,userId,{password}){
+export function handleWalletDelete(store,userId,{password,confirm}={}){
  const w=store.getWallet(userId);
  if(!w)return {ok:false,message:'No wallet yet.'};
- decryptKey(w.enc,password||'');
+ if(confirm!==undefined&&String(confirm).trim().toUpperCase()!=='DELETE')
+  return {ok:false,message:'Type DELETE to remove this wallet.'};
+ try{unlock(store,userId,w,password);}catch{}
  store.clearWallet(userId);
  return {ok:true,message:'Wallet deleted from the bot. Funds stay on-chain; only your exported key can reach them now.'};
 }
@@ -123,7 +154,7 @@ export async function handleWalletSend(store,userId,{token,to,amount,password},f
   if(spent+value>parseUnits(settings.dailyLimit))
    return {ok:false,message:`Daily limit ${settings.dailyLimit} ${symbol} would be exceeded.`};
  }
- const k=decryptKey(w.enc,password||'');
+ const k=unlock(store,userId,w,password);
  const b=await balances(fetchFn,w.address);
  const have=symbol==='BNB'?b.bnb:b.usdt;
  if(have<value)return {ok:false,message:`Not enough ${symbol}. You have ${formatUnits(have)} ${symbol}. Fund the wallet first.\n`+balanceText(w.address,b)};
@@ -147,7 +178,7 @@ export async function handleWalletSend(store,userId,{token,to,amount,password},f
  return {ok:true,hash,message:`Sent ${formatUnits(value)} ${symbol} to \`${to}\`.\nTx: https://bscscan.com/tx/${hash}`};
 }
 export function walletHelp(){
- return 'Tap a button:\nGenerate = new wallet\nImport = your private key\nBalance = BNB + USDT\nSend = send BNB/USDT\nExport = show private key\nDelete = remove from bot\n\nHot wallet: keep small funds here. Password cannot be recovered.';
+ return 'Tap a button:\nGenerate = new wallet\nImport = your private key\nBalance = BNB + USDT\nSend = send BNB/USDT\nExport = show private key\nDelete = remove from bot\n\nHot wallet: keep small funds here. No password needed.';
 }
 // Legacy helpers kept for existing tests/app copy.
 export function linkChallenge(discordUserId,nonce){
@@ -158,14 +189,13 @@ export function validateLinkedWallet({address,signature}){
 }
 export function walletOptions(){
  return [
-  {id:'generate',label:'Generate wallet',detail:'New wallet in the bot, key encrypted with your password. Fund it first.'},
+  {id:'generate',label:'Generate wallet',detail:'New wallet in the bot, no password needed. Fund it first.'},
   {id:'import',label:'Import wallet',detail:'Import a private key in a private modal. Key stored encrypted only.'},
-  {id:'send',label:'Send',detail:'Send BNB or USDT after password check.'}];
+  {id:'send',label:'Send',detail:'Send BNB or USDT.'}];
 }
 export const NEVER=[
- 'Never share your private key or password',
+ 'Never share your private key',
  'Hot wallet: keep small funds in the bot',
- 'Password cannot be recovered',
  'Wallet replies are ephemeral'];
 
 // --- Extra tools: batch, QR, history, gas, settings, backup, swap,
@@ -213,21 +243,25 @@ export function handleWalletSettings(store,userId,{whitelist,dailyLimit}){
  store.setSettings(userId,{whitelist:list,dailyLimit:limit});
  return {ok:true,message:`Saved.\nWhitelist: ${list.length?list.join(', '):'off (any address)'}\nDaily limit: ${limit?limit+' per token':'off'}`};
 }
-export function handleWalletBackup(store,userId,{password}){
+export function handleWalletBackup(store,userId,{password,confirm}={}){
+ if(confirm!==undefined&&String(confirm).trim().toUpperCase()!=='BACKUP')
+  return {ok:false,message:'Type BACKUP to show backup.'};
  const w=store.getWallet(userId);
  if(!w)return {ok:false,message:'No wallet yet.'};
- decryptKey(w.enc,password||'');
- return {ok:true,message:'Encrypted backup (save offline, needs your password to restore):\n```json\n'+
+ unlock(store,userId,w,password);
+ return {ok:true,message:'Encrypted backup (save offline; restore it in this bot):\n```json\n'+
   JSON.stringify({veilpayBackup:1,name:w.name,address:w.address,enc:w.enc})+'\n```'};
 }
 export function handleWalletRestore(store,userId,{backup,password}){
  let parsed;
  try{parsed=JSON.parse(backup);}catch{return {ok:false,message:'Backup is not valid JSON.'};}
  if(!parsed.enc||!ADDRESS.test(parsed.address||''))return {ok:false,message:'Backup format not recognized.'};
- const k=decryptKey(parsed.enc,password||'');
+ let k;
+ try{k=decryptKey(parsed.enc,serverSecret());}
+ catch{k=decryptKey(parsed.enc,password||'');}
  if(addressFromKey(k).toLowerCase()!==parsed.address.toLowerCase())
   return {ok:false,message:'Backup address does not match key.'};
- store.setWallet(userId,{name:parsed.name||'Restored',address:parsed.address,enc:parsed.enc,createdAt:new Date().toISOString()});
+ store.setWallet(userId,{name:parsed.name||'Restored',address:parsed.address,enc:encryptKey(k,serverSecret()),createdAt:new Date().toISOString()});
  return {ok:true,message:`Restored: \`${parsed.address}\``};
 }
 export async function handleWalletBatch(store,userId,{token,total,recipients,password},fetchFn=fetch){
@@ -268,7 +302,7 @@ export async function handleWalletSwap(store,userId,{direction,amount,password},
  const dir=String(direction||'').toUpperCase().replace(/\s/g,'');
  if(!['BNB>USDT','USDT>BNB'].includes(dir))
   return {ok:false,message:'Direction must be BNB>USDT or USDT>BNB.'};
- const value=parseUnits(amount),k=decryptKey(w.enc,password||'');
+ const value=parseUnits(amount),k=unlock(store,userId,w,password);
  const [tokenIn,tokenOut]=dir==='BNB>USDT'?[WBNB,USDT]:[USDT,WBNB];
  const quoteData='0xd06ca61f'+padNum(value)+padNum(64n)+padNum(2n)+padAddr(tokenIn)+padAddr(tokenOut);
  const quote=await rpc(fetchFn,'eth_call',[{to:ROUTER,data:quoteData},'latest']);
@@ -308,7 +342,7 @@ export function handleScheduleAdd(store,userId,{token,to,amount,date}){
  parseUnits(amount);
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date||''))return {ok:false,message:'Date must be YYYY-MM-DD.'};
  store.addSchedule(userId,{token:String(token||'USDT').toUpperCase(),to,amount:String(amount),date});
- return {ok:true,message:`Scheduled: ${amount} ${String(token).toUpperCase()} to \`${to}\` on ${date}.\nOn that day tap Schedule, then Execute (password needed, so nothing sends alone).`};
+ return {ok:true,message:`Scheduled: ${amount} ${String(token).toUpperCase()} to \`${to}\` on ${date}.\nOn that day tap Schedule, then Execute (nothing sends alone).`};
 }
 export function handleScheduleList(store,userId){
  const list=store.listSchedules(userId);

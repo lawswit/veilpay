@@ -42,8 +42,11 @@ test('command tree has status, template, and alerts subcommands',()=>{
 });
 
 test('pay prepares a validated batch',()=>{
-  const r=handlePay({recipient:A,amount:10,agent:'Research Agent'});
-  assert.equal(r.ok,true);assert.equal(r.total,10);
+  const r=handlePay({recipient:A,amount:10,agent:'Research Agent',token:'BNB'});
+  assert.equal(r.ok,true);assert.equal(r.total,10);assert.equal(r.token,'BNB');
+  assert.match(r.message,/10 BNB/);
+  assert.equal(handlePay({recipient:A,amount:10,token:'usdt'}).token,'USDT');
+  assert.equal(handlePay({recipient:A,amount:10,token:'BTC'}).ok,false);
   assert.equal(handlePay({recipient:'nope',amount:10}).ok,false);
 });
 
@@ -154,7 +157,7 @@ test('input buttons open modals with the right fields',()=>{
   const pay=MODALS.pay();
   assert.equal(pay.custom_id,'veilpay:modal:pay');
   assert.deepEqual(pay.components.map(r=>r.components[0].custom_id),
-    ['recipient','amount','agent']);
+    ['token','recipient','amount','agent']);
   assert.equal(routeModal(pay.custom_id),'pay');
   assert.equal(routeModal('veilpay:modal:nope'),null);
   const alerts=MODALS['alerts-set']();
@@ -209,37 +212,37 @@ test('evm vectors: keccak empty, key 1 address, units',()=>{
   assert.equal(formatUnits(parseUnits('0.01')),'0.01');
 });
 
-test('wallet generate: encrypted store, fund-first message, export password gate',async()=>{
+test('wallet generate: no password, encrypted store, fund-first, export confirm',async()=>{
   const store=createStore(null);
-  const r=await handleWalletGenerate(store,'u1',{password:'password123'},rpcMock());
+  const r=await handleWalletGenerate(store,'u1',{},rpcMock());
   assert.equal(r.ok,true);
   assert.match(r.message,/New wallet, balance 0\. Fund it first/);
   const saved=store.getWallet('u1');
-  assert.ok(saved.enc.data&&!JSON.stringify(saved).includes('password123'));
-  assert.throws(()=>handleWalletExport(store,'u1',{password:'wrong-password'}),/Wrong password/);
-  const exp=handleWalletExport(store,'u1',{password:'password123'});
+  assert.ok(saved.enc.data);
+  assert.equal(handleWalletExport(store,'u1',{confirm:'nope'}).ok,false);
+  const exp=handleWalletExport(store,'u1',{confirm:'EXPORT'});
   assert.match(exp.message,/0x[0-9a-f]{64}/);
-  assert.equal((await handleWalletGenerate(store,'u1',{password:'password123'},rpcMock())).ok,true,'multi-wallet allowed');
+  assert.equal((await handleWalletGenerate(store,'u1',{},rpcMock())).ok,true,'multi-wallet allowed');
 });
 
 test('wallet import detects balance, send USDT signs and broadcasts mock',async()=>{
   const store=createStore(null);
   const fetchFn=rpcMock({bnb:'0x'+(10n**16n).toString(16),usdt:'0x'+(5n*10n**18n).toString(16)});
-  const imp=await handleWalletImport(store,'u2',{key:KEY1,password:'password123'},fetchFn);
+  const imp=await handleWalletImport(store,'u2',{key:KEY1},fetchFn);
   assert.equal(imp.address,'0x7e5f4552091a69125d5dfcb7b8c2659029395bdf');
   assert.match(imp.message,/🟡 BNB: 0\.01/);assert.match(imp.message,/💵 USDT: 5/);
   const bal=await handleWalletBalance(store,'u2',fetchFn);
   assert.match(bal.message,/💵 USDT: 5/);
   const sent=await handleWalletSend(store,'u2',
-    {token:'USDT',to:B,amount:'1.5',password:'password123'},fetchFn);
+    {token:'USDT',to:B,amount:'1.5'},fetchFn);
   assert.equal(sent.ok,true);
   assert.match(sent.message,/Sent 1\.5 USDT/);
   const raw=fetchFn.calls.find(c=>c.method==='eth_sendRawTransaction');
   assert.match(raw.params[0],/^0x[0-9a-f]+$/);
   const poor=await handleWalletSend(store,'u2',
-    {token:'USDT',to:B,amount:'99',password:'password123'},fetchFn);
+    {token:'USDT',to:B,amount:'99'},fetchFn);
   assert.equal(poor.ok,false);assert.match(poor.message,/Not enough USDT/);
-  assert.equal(handleWalletDelete(store,'u2',{password:'password123'}).ok,true);
+  assert.equal(handleWalletDelete(store,'u2',{confirm:'DELETE'}).ok,true);
   assert.equal(store.getWallet('u2'),null);
 });
 
@@ -253,7 +256,13 @@ test('wallet menu buttons and modals route',async()=>{
   assert.deepEqual(routeButton('veilpay:wallet'),{action:'show',section:'wallet'});
   assert.deepEqual(routeButton('veilpay:run:wallet-balance'),{action:'run',command:'wallet-balance'});
   assert.deepEqual(MODALS['wallet-send']().components.map(r=>r.components[0].custom_id),
-    ['token','to','amount','password']);
+    ['token','to','amount']);
+  for(const m of Object.values(MODALS))
+    assert.ok(!m().components.some(r=>r.components[0].custom_id==='password'),'no password column');
+  assert.deepEqual(MODALS['wallet-import']().components.map(r=>r.components[0].custom_id),
+    ['name','key']);
+  assert.deepEqual(MODALS.pay().components.map(r=>r.components[0].custom_id),
+    ['token','recipient','amount','agent']);
   const store=createStore(null);
   const res=await handleInteraction(store,{type:2,user:{id:'u3'},
     data:{options:[{name:'wallet-generate'}]}});
@@ -286,28 +295,28 @@ function fullMock(){
 
 test('multi-wallet, QR receive, backup/restore, settings guard',async()=>{
   const store=createStore(null),fetchFn=fullMock();
-  await handleWalletImport(store,'u',{key:KEY1,password:'password123',name:'Main'},fetchFn);
-  await handleWalletGenerate(store,'u',{password:'password123',name:'Second'},fetchFn);
+  await handleWalletImport(store,'u',{key:KEY1,name:'Main'},fetchFn);
+  await handleWalletGenerate(store,'u',{name:'Second'},fetchFn);
   assert.match(handleWalletList(store,'u').message,/Second/);
   assert.equal(handleWalletSwitch(store,'u',{number:'1'}).ok,true);
   const qr=handleWalletReceive(store,'u');
   assert.match(qr.image,/qrserver/);assert.match(qr.message,/0x7e5f/);
-  const backup=handleWalletBackup(store,'u',{password:'password123'});
+  const backup=handleWalletBackup(store,'u',{confirm:'BACKUP'});
   const json=backup.message.match(/\{.*\}/s)[0];
   const store2=createStore(null);
-  assert.equal(handleWalletRestore(store2,'u',{backup:json,password:'password123'}).ok,true);
+  assert.equal(handleWalletRestore(store2,'u',{backup:json}).ok,true);
   assert.equal(handleWalletSettings(store,'u',{whitelist:B,dailyLimit:'10'}).ok,true);
-  const blocked=await handleWalletSend(store,'u',{token:'USDT',to:A,amount:'1',password:'password123'},fetchFn);
+  const blocked=await handleWalletSend(store,'u',{token:'USDT',to:A,amount:'1'},fetchFn);
   assert.match(blocked.message,/whitelist/);
-  const over=await handleWalletSend(store,'u',{token:'USDT',to:B,amount:'11',password:'password123'},fetchFn);
+  const over=await handleWalletSend(store,'u',{token:'USDT',to:B,amount:'11'},fetchFn);
   assert.match(over.message,/Daily limit/);
 });
 
 test('batch pay, history, gas, price alert, schedule execute',async()=>{
   const store=createStore(null),fetchFn=fullMock();
-  await handleWalletImport(store,'u',{key:KEY1,password:'password123'},fetchFn);
+  await handleWalletImport(store,'u',{key:KEY1},fetchFn);
   const batch=await handleWalletBatch(store,'u',{token:'USDT',total:'10',
-    recipients:`Agent One,${A},40; Agent Two,${B},60`,password:'password123'},fetchFn);
+    recipients:`Agent One,${A},40; Agent Two,${B},60`},fetchFn);
   assert.equal(batch.ok,true);assert.match(batch.message,/Agent One: 4 USDT/);
   assert.match(handleWalletHistory(store,'u').message,/send 6 USDT/);
   assert.match((await handleGas(fetchFn)).message,/Gas: 1\.00 gwei/);
@@ -315,16 +324,16 @@ test('batch pay, history, gas, price alert, schedule execute',async()=>{
   assert.match((await handlePriceAlert(store,'u',{},fetchFn)).message,/HIT/);
   assert.equal(handleScheduleAdd(store,'u',{token:'USDT',to:B,amount:'1',date:'2020-01-01'}).ok,true);
   assert.match(handleScheduleList(store,'u').message,/DUE/);
-  assert.equal((await handleScheduleExecute(store,'u',{number:'1',password:'password123'},fetchFn)).ok,true);
+  assert.equal((await handleScheduleExecute(store,'u',{number:'1'},fetchFn)).ok,true);
   assert.match(handleScheduleList(store,'u').message,/No scheduled/);
 });
 
 test('swap BNB to USDT quotes and broadcasts mock',async()=>{
   const store=createStore(null),fetchFn=fullMock();
-  await handleWalletImport(store,'u',{key:KEY1,password:'password123'},fetchFn);
-  const r=await handleWalletSwap(store,'u',{direction:'BNB>USDT',amount:'1',password:'password123'},fetchFn);
+  await handleWalletImport(store,'u',{key:KEY1},fetchFn);
+  const r=await handleWalletSwap(store,'u',{direction:'BNB>USDT',amount:'1'},fetchFn);
   assert.equal(r.ok,true);assert.match(r.message,/→ ~900 USDT/);
-  const bad=await handleWalletSwap(store,'u',{direction:'BTC>USDT',amount:'1',password:'password123'},fetchFn);
+  const bad=await handleWalletSwap(store,'u',{direction:'BTC>USDT',amount:'1'},fetchFn);
   assert.equal(bad.ok,false);
 });
 
