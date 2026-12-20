@@ -77,7 +77,7 @@ button{padding:9px 14px;font-size:14px}
 <button class="ghost" id="encryptBatch">Encrypt batch</button>
 <button class="ghost" id="taxProof">Tax proof</button>
 <button class="ghost" id="merchantLink">Merchant link</button>
-<button class="ghost" id="langToggle">EN/ID</button><button class="ghost" id="equal">% Equal split</button>
+<button class="ghost" id="equal">% Equal split</button>
 <label>Budget cap <input id="cap" type="number" max="100" value="1000" style="width:120px"></label>
 <span>Token <span id="tokenPicker" style="display:inline-flex;gap:8px;vertical-align:middle">
 <button type="button" class="ghost tokenBtn" data-token="0x55d398326f99059fF775485246999027B3197955"><img src="https://s2.coinmarketcap.com/static/img/coins/64x64/825.png" alt="USDT" width="22" height="22" style="vertical-align:-5px"> USDT</button>
@@ -321,9 +321,6 @@ $('merchantLink').onclick=()=>{const link=location.origin+location.pathname+
  '?pay='+batchTotal(recipients)+'&token='+$('token').value;
  $('merchantQr').innerHTML='Merchant checkout: <a href="'+link+'">'+link+'</a>';
  toast('Merchant link ready','ok');};
-$('langToggle').onclick=()=>{const id=document.documentElement.lang!=='id';
- document.documentElement.lang=id?'id':'en';
- toast(id?'Bahasa Indonesia':'English','ok');};
 $('exportBatch').onclick=()=>{
  const csv='name,address,percent,amount\n'+recipients
   .map(r=>[r.name,r.address,r.percent,r.amount].join(',')).join('\n');
