@@ -88,11 +88,17 @@ document.getElementById('toasts').appendChild(t);
 setTimeout(()=>{t.classList.add('out');setTimeout(()=>t.remove(),320);},4200);};
 import {validateBatch,batchTotal,privacyReport,budgetGuard,applyPercentages,equalSplit,percentageReport} from './payroll.js?v=20261221';
 import {createSession,preparePrivateSend,buildPrivateSendBody,pollOrder} from './hinkal.js?v=20261221';
-import {createConfig,connect,signMessage,getBalance,readContract,http} from 'https://esm.sh/@wagmi/core@2';
-import {injected,walletConnect} from 'https://esm.sh/@wagmi/connectors@5';
-import {bsc} from 'https://esm.sh/@wagmi/core@2/chains';
-const wagmiConfig=createConfig({chains:[bsc],connectors:[injected(),walletConnect({projectId:'9c8b40c7e1f3f9fc7dc510e0a2986d53',showQrModal:true})],
- transports:{[bsc.id]:http()}});
+let wagmi=null;
+async function loadWagmi(){
+ if(wagmi)return wagmi;
+ const core=await import('https://esm.sh/@wagmi/core@2');
+ const chains=await import('https://esm.sh/@wagmi/core@2/chains');
+ const connectors=await import('https://esm.sh/@wagmi/connectors@5');
+ const config=core.createConfig({chains:[chains.bsc],
+  connectors:[connectors.injected(),connectors.walletConnect({projectId:'9c8b40c7e1f3f9fc7dc510e0a2986d53',showQrModal:true})],
+  transports:{[chains.bsc.id]:core.http()}});
+ wagmi={core,chains,connectors,config};return wagmi;
+}
 const $=id=>document.getElementById(id);
 let recipients=[{name:'Research Agent',address:'',amount:0,percent:40},{name:'Security Agent',address:'',amount:0,percent:60}];
 function render(){
@@ -156,7 +162,7 @@ $('signProof').onclick=async()=>{
  try{
   const message=`Veilpay ownership proof\nWallet: ${account}\nChain: BNB Chain mainnet (56)\nTime: ${new Date().toISOString()}`;
   const hex='0x'+[...new TextEncoder().encode(message)].map(b=>b.toString(16).padStart(2,'0')).join('');
-  const sig=await signMessage(wagmiConfig,{message});
+  const w=await loadWagmi();const sig=await w.core.signMessage(w.config,{message});
   toast('Ownership proof signed','ok');$('signStatus').textContent='Ownership proof signed: '+sig.slice(0,18)+'…'+sig.slice(-8)+' (no funds moved, no gas)';
  }catch(e){$('signStatus').textContent='Signature cancelled or rejected. Nothing was sent.';}
 };
@@ -164,8 +170,9 @@ $('connect').onclick=async()=>{
  /* WalletConnect fallback when no injected wallet */
  try{
   $('connect').disabled=true;$('connect').textContent='Connecting...';
-  const connector=window.ethereum?injected():walletConnect({projectId:'9c8b40c7e1f3f9fc7dc510e0a2986d53',showQrModal:true});
-  const result=await connect(wagmiConfig,{connector,chainId:bsc.id});
+  const w=await loadWagmi();
+  const connector=window.ethereum?w.connectors.injected():w.connectors.walletConnect({projectId:'9c8b40c7e1f3f9fc7dc510e0a2986d53',showQrModal:true});
+  const result=await w.core.connect(w.config,{connector,chainId:w.chains.bsc.id});
   account=result.accounts[0];
   $('connect').textContent='◉ '+account.slice(0,6)+'…'+account.slice(-4);
   toast('Wallet connected on BNB Chain','ok');
