@@ -56,7 +56,8 @@ animation:toastIn .35s cubic-bezier(.34,1.56,.64,1)}
 <table><thead><tr><th>Agent</th><th>Address</th><th>%</th><th>Amount</th><th></th></tr></thead><tbody id="rows"></tbody></table>
 <p class="row"><button class="ghost" id="add">+ Add recipient</button>
 <button class="ghost" id="importBatch">⇪ Import batch</button>
-<input id="batchFile" type="file" accept=".csv,.json,.txt" hidden><button class="ghost" id="equal">% Equal split</button>
+<input id="batchFile" type="file" accept=".csv" hidden>
+<button class="ghost" id="csvTemplate">⇩ CSV template</button><button class="ghost" id="equal">% Equal split</button>
 <label>Budget cap <input id="cap" type="number" value="1000" style="width:120px"></label>
 <span>Token <span id="tokenPicker" style="display:inline-flex;gap:8px;vertical-align:middle">
 <button type="button" class="ghost tokenBtn" data-token="0x55d398326f99059fF775485246999027B3197955"><img src="https://s2.coinmarketcap.com/static/img/coins/64x64/825.png" alt="USDT" width="22" height="22" style="vertical-align:-5px"> USDT</button>
@@ -249,6 +250,13 @@ function parseBatch(text){
  });
 }
 $('importBatch').onclick=()=>$('batchFile').click();
+$('csvTemplate').onclick=()=>{
+ const csv='name,address,percent\nResearch Agent,0x0000000000000000000000000000000000000001,50\nSecurity Agent,0x0000000000000000000000000000000000000002,50\n';
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+ a.download='veilpay-batch-template.csv';a.click();URL.revokeObjectURL(a.href);
+ toast('CSV template downloaded','ok');
+};
 $('batchFile').addEventListener('change',async()=>{
  const file=$('batchFile').files[0];if(!file)return;
  try{
