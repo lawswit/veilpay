@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache">
-<title>Veilpay — Private Agent Treasury on BNB Chain</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%230b0c0e%27/%3E%3Cpath d=%27M14 14h12l6 24 6-24h12L34 52H30z%27 fill=%27%23e8b10e%27/%3E%3C/svg%3E"><title>Veilpay — Private Agent Treasury on BNB Chain</title>
 <meta name="description" content="Pay AI agents and contractors privately on BNB Chain with Hinkal. Competitors cannot read your cost structure.">
 <link rel="preconnect" href="https://cdn.jsdelivr.net"><link rel="preconnect" href="https://api.hinkal.io">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
@@ -29,7 +29,7 @@ ul{line-height:1.9;color:var(--muted)}li b{color:var(--text)}
 :focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
-<nav><div class="logo">VEIL<span>PAY</span></div><div class="row"><span class="muted">BNB Chain · Hinkal</span><button id="connect">Connect Wallet</button></div></nav>
+<nav><div class="logo"><svg width="30" height="30" viewBox="0 0 64 64" style="vertical-align:-6px;margin-right:8px"><rect width="64" height="64" rx="14" fill="#e8b10e"/><path d="M14 14h12l6 24 6-24h12L34 52H30z" fill="#0b0c0e"/></svg>VEIL<span>PAY</span></div><div class="row"><span class="muted">BNB Chain · Hinkal</span><button id="connect">◉ Connect Wallet</button></div></nav>
 <main>
 <section class="hero">
 <p><span class="badge"><i></i>Private transactions on BNB Chain mainnet</span></p>
@@ -41,15 +41,15 @@ ul{line-height:1.9;color:var(--muted)}li b{color:var(--text)}
 <section class="card reveal"><h2>Private payroll batch</h2>
 <p class="muted">Add recipients. Validation, totals, and the privacy report update as you type.</p>
 <table><thead><tr><th>Agent</th><th>Address</th><th>%</th><th>Amount</th><th></th></tr></thead><tbody id="rows"></tbody></table>
-<p class="row"><button class="ghost" id="add">Add recipient</button><button class="ghost" id="equal">Equal % split</button>
+<p class="row"><button class="ghost" id="add">+ Add recipient</button><button class="ghost" id="equal">% Equal split</button>
 <label>Budget cap <input id="cap" type="number" value="1000" style="width:120px"></label>
 <label>Token <select id="token" style="background:#0e1013;border:1px solid var(--line);border-radius:12px;color:var(--text);padding:14px;font-size:17px">
-<option value="0x55d398326f99059fF775485246999027B3197955">USDT</option>
-<option value="0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d">USDC</option>
-<option value="0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c">WBNB</option>
+<option value="0x55d398326f99059fF775485246999027B3197955">₮ USDT</option>
+<option value="0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d">$ USDC</option>
+<option value="0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c">◆ WBNB</option>
 </select></label></p>
 <p id="errors" class="err"></p>
-<p class="row"><button id="prepare">Prepare private send</button><span id="status" class="muted"></span></p>
+<p class="row"><button id="prepare">➤ Prepare private send</button><span id="status" class="muted"></span></p>
 </section>
 <aside>
 <section class="card reveal"><h3>Batch total</h3><div class="stat" id="total">0</div><p class="muted" id="budget"></p></section>
@@ -59,9 +59,9 @@ ul{line-height:1.9;color:var(--muted)}li b{color:var(--text)}
 <p class="muted">Keys stay in this browser. Never paste a private key into Discord or any chat. Export is encrypted with your passphrase.</p>
 <p><label>Private key <input id="pk" type="password" autocomplete="off" placeholder="64 hex characters"></label></p>
 <p><label>Passphrase <input id="pass" type="password" autocomplete="new-password" placeholder="At least 8 characters"></label></p>
-<p class="row"><button class="ghost" id="importPk">Import key</button>
-<button class="ghost" id="exportPk">Export encrypted</button>
-<button class="ghost" id="importFileBtn">Import encrypted file</button>
+<p class="row"><button class="ghost" id="importPk">↓ Import key</button>
+<button class="ghost" id="exportPk">↑ Export encrypted</button>
+<button class="ghost" id="importFileBtn">▣ Import encrypted file</button>
 <input id="keyFile" type="file" accept=".json,application/json" hidden></p>
 <p id="keyStatus" class="muted"></p></section>
 <section class="card reveal"><h2>How the flow works</h2>
@@ -88,7 +88,7 @@ function render(){
  <td><input class="mono" data-i="${i}" data-k="address" placeholder="0x..." value="${r.address}"></td>
  <td><input type="number" data-i="${i}" data-k="percent" value="${r.percent}" style="width:80px"></td>
  <td class="mono">${Number(r.amount).toLocaleString()}</td>
- <td><button class="ghost" data-del="${i}">Remove</button></td></tr>`).join('');
+ <td><button class="ghost" data-del="${i}">× Remove</button></td></tr>`).join('');
  document.querySelectorAll('#rows input').forEach(el=>el.addEventListener('input',()=>{
   recipients[el.dataset.i][el.dataset.k]=el.dataset.k==='percent'?Number(el.value):el.value;recipients=applyPercentages(recipients,Number($('cap').value||0));render();}));
  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{recipients.splice(b.dataset.del,1);render();update();});
