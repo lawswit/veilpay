@@ -227,9 +227,9 @@ test('wallet import detects balance, send USDT signs and broadcasts mock',async(
   const fetchFn=rpcMock({bnb:'0x'+(10n**16n).toString(16),usdt:'0x'+(5n*10n**18n).toString(16)});
   const imp=await handleWalletImport(store,'u2',{key:KEY1,password:'password123'},fetchFn);
   assert.equal(imp.address,'0x7e5f4552091a69125d5dfcb7b8c2659029395bdf');
-  assert.match(imp.message,/BNB: 0\.01/);assert.match(imp.message,/USDT: 5/);
+  assert.match(imp.message,/🟡 BNB: 0\.01/);assert.match(imp.message,/💵 USDT: 5/);
   const bal=await handleWalletBalance(store,'u2',fetchFn);
-  assert.match(bal.message,/USDT: 5/);
+  assert.match(bal.message,/💵 USDT: 5/);
   const sent=await handleWalletSend(store,'u2',
     {token:'USDT',to:B,amount:'1.5',password:'password123'},fetchFn);
   assert.equal(sent.ok,true);

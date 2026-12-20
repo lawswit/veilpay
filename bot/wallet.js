@@ -49,10 +49,24 @@ export async function balances(fetchFn,address){
  ]);
  return {bnb:BigInt(bnb),usdt:BigInt(usdt||'0x0')};
 }
-function balanceText(address,b){
+async function bnbPrice(fetchFn){
+ try{
+  const j=await fetchFn('https://api.binance.com/api/v3/ticker/price?symbol=BNBUSDT').then(r=>r.json());
+  const v=Number(j.price);return v>0?v:null;
+ }catch{return null;}
+}
+function balanceText(address,b,price){
  const empty=b.bnb===0n&&b.usdt===0n;
- return `Wallet: \`${address}\`\nBNB: ${formatUnits(b.bnb)}\nUSDT: ${formatUnits(b.usdt)}`+
+ const usd=price?Number(formatUnits(b.bnb))*price+Number(formatUnits(b.usdt)):null;
+ return `Wallet: \`${address}\`\n🟡 BNB: ${formatUnits(b.bnb)}`+
+  (price?` (~$${(Number(formatUnits(b.bnb))*price).toFixed(2)})`:'')+
+  `\n💵 USDT: ${formatUnits(b.usdt)}`+
+  (usd!==null?`\n💰 Total: ~$${usd.toFixed(2)} USD`:'')+
   (empty?`\n\nNew wallet, balance 0. Fund it first: send a little BNB (for gas) and USDT to the address above on BNB Chain, then tap Balance.`:'');
+}
+async function fullBalanceText(fetchFn,address){
+ const [b,price]=await Promise.all([balances(fetchFn,address),bnbPrice(fetchFn)]);
+ return balanceText(address,b,price);
 }
 function saveWallet(store,userId,k,password,name){
  const address=addressFromKey(k);
@@ -64,20 +78,20 @@ export async function handleWalletGenerate(store,userId,{password,name},fetchFn=
  checkPassword(password);
  const address=saveWallet(store,userId,generatePrivateKey(),password,name);
  let text=`New wallet created.\nWallet: \`${address}\``;
- try{text=balanceText(address,await balances(fetchFn,address));}catch{}
+ try{text=await fullBalanceText(fetchFn,address);}catch{}
  return {ok:true,address,message:text+'\nKeep your password safe. Export the key and back it up offline.'};
 }
 export async function handleWalletImport(store,userId,{key,password,name},fetchFn=fetch){
  checkPassword(password);
  const address=saveWallet(store,userId,parsePrivateKey(key),password,name);
  let text=`Wallet imported.\nWallet: \`${address}\``;
- try{text=balanceText(address,await balances(fetchFn,address));}catch{}
+ try{text=await fullBalanceText(fetchFn,address);}catch{}
  return {ok:true,address,message:text};
 }
 export async function handleWalletBalance(store,userId,fetchFn=fetch){
  const w=store.getWallet(userId);
  if(!w)return {ok:false,message:'No wallet yet. Tap Generate or Import.'};
- return {ok:true,address:w.address,message:balanceText(w.address,await balances(fetchFn,w.address))};
+ return {ok:true,address:w.address,message:await fullBalanceText(fetchFn,w.address)};
 }
 export function handleWalletExport(store,userId,{password}){
  const w=store.getWallet(userId);
