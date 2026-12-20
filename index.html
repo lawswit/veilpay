@@ -63,7 +63,12 @@ animation:toastIn .35s cubic-bezier(.34,1.56,.64,1)}
 <button type="button" class="ghost tokenBtn" data-token="native"><img src="https://s2.coinmarketcap.com/static/img/coins/64x64/1839.png" alt="BNB" width="22" height="22" style="vertical-align:-5px"> BNB</button>
 </span></span><input type="hidden" id="token" value="0x55d398326f99059fF775485246999027B3197955"></p>
 <p id="errors" class="err"></p>
+<div id="holdings" class="muted" style="margin:14px 0"></div>
+<p class="row"><button class="ghost" id="signProof" disabled>✍ Sign ownership proof</button>
+<span id="signReason" class="muted" style="color:#e8b10e">Sign unavailable: Connect Wallet first</span></p>
+<p id="signStatus" class="muted"></p>
 <p class="row"><button id="prepare">➤ Prepare private send</button><span id="status" class="muted"></span></p>
+<p id="prepareReason" class="muted" style="color:#e8b10e"></p>
 </section>
 <aside>
 <section class="card reveal"><h3>Batch total</h3><div class="stat" id="total">0</div><p class="muted" id="budget"></p></section>
