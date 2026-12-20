@@ -57,7 +57,9 @@ animation:toastIn .35s cubic-bezier(.34,1.56,.64,1)}
 <p class="row"><button class="ghost" id="add">+ Add recipient</button>
 <button class="ghost" id="importBatch">⇪ Import batch</button>
 <input id="batchFile" type="file" accept=".csv" hidden>
-<button class="ghost" id="csvTemplate">⇩ CSV template</button><button class="ghost" id="equal">% Equal split</button>
+<button class="ghost" id="csvTemplate">⇩ CSV template</button>
+<button class="ghost" id="exportBatch">⇩ Export batch CSV</button>
+<button class="ghost" id="exportDisclosure">⇩ Auditor disclosure</button><button class="ghost" id="equal">% Equal split</button>
 <label>Budget cap <input id="cap" type="number" value="1000" style="width:120px"></label>
 <span>Token <span id="tokenPicker" style="display:inline-flex;gap:8px;vertical-align:middle">
 <button type="button" class="ghost tokenBtn" data-token="0x55d398326f99059fF775485246999027B3197955"><img src="https://s2.coinmarketcap.com/static/img/coins/64x64/825.png" alt="USDT" width="22" height="22" style="vertical-align:-5px"> USDT</button>
@@ -73,6 +75,7 @@ animation:toastIn .35s cubic-bezier(.34,1.56,.64,1)}
 <p class="row"><button id="prepare">➤ Prepare private send</button><span id="status" class="muted"></span></p>
 <p id="prepareReason" class="muted" style="color:#e8b10e"></p>
 <p id="usdValue" class="muted"></p>
+<div id="orderHistory" class="muted" style="margin-top:16px"></div>
 </section>
 <aside>
 <section class="card reveal"><h3>Batch total</h3><div class="stat" id="total">0</div><p class="muted" id="budget"></p></section>
@@ -258,6 +261,34 @@ function parseBatch(text){
  });
 }
 $('importBatch').onclick=()=>$('batchFile').click();
+function download(name,content,type='text/plain'){
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([content],{type}));
+ a.download=name;a.click();URL.revokeObjectURL(a.href);
+}
+function renderHistory(){
+ const list=JSON.parse(localStorage.getItem('veilpayOrders')||'[]');
+ $('orderHistory').innerHTML=list.length?'<b>Order history</b><br>'+list.slice(-8).reverse()
+  .map(o=>o.time+' · '+o.orderId+' · '+o.total+' · '+o.status).join('<br>'):'';
+}
+$('exportBatch').onclick=()=>{
+ const csv='name,address,percent,amount\n'+recipients
+  .map(r=>[r.name,r.address,r.percent,r.amount].join(',')).join('\n');
+ download('veilpay-batch.csv',csv,'text/csv');toast('Batch exported','ok');
+};
+$('exportDisclosure').onclick=async()=>{
+ const p=privacyReport(recipients);
+ const report={generatedAt:new Date().toISOString(),chain:'BNB Chain mainnet',
+  token:$('token').value,total:batchTotal(recipients),recipients:recipients.length,
+  staysPrivate:p.staysPrivate,selectivelyDisclosable:p.selectivelyDisclosable,
+  publicOnChain:p.publicOnChain};
+ const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',
+  new TextEncoder().encode(JSON.stringify(report))))]
+  .map(b=>b.toString(16).padStart(2,'0')).join('');
+ download('veilpay-auditor-disclosure.json',
+  JSON.stringify({...report,reportHash:'0x'+hash},null,2),'application/json');
+ toast('Auditor disclosure exported','ok');
+};
 $('csvTemplate').onclick=()=>{
  const csv='name,address,percent\nResearch Agent,0x0000000000000000000000000000000000000001,50\nSecurity Agent,0x0000000000000000000000000000000000000002,50\n';
  const a=document.createElement('a');
@@ -366,12 +397,15 @@ $('prepare').onclick=async()=>{
    tokenAddress:token,recipients});
   body.timestamp=Date.now();const order=await preparePrivateSend(fetch,body,await hinkalSign(session,'POST /private-send',JSON.stringify(body)));
   $('status').textContent='Step 3 of 3: order prepared '+(order.orderId||'')+'. Review the deposit in your wallet to broadcast.';
+  const hist=JSON.parse(localStorage.getItem('veilpayOrders')||'[]');
+  hist.push({time:new Date().toISOString(),orderId:order.orderId||'prepared',total,status:'prepared'});
+  localStorage.setItem('veilpayOrders',JSON.stringify(hist));renderHistory();
   if(order.serializedTx){$('status').textContent+=' Deposit transaction is ready for wallet broadcast.';}
  }catch(e){
   toast('Hinkal step stopped, no funds moved','err');$('status').textContent='Hinkal step stopped: '+e.message+'. Batch is intact, no funds moved. Check wallet network is BNB Chain and try again.';
  }
 };
-recipients=applyPercentages(recipients,Number($('cap').value||0));recipients=applyPercentages(recipients,Number($('cap').value||0));render();
+recipients=applyPercentages(recipients,Number($('cap').value||0));recipients=applyPercentages(recipients,Number($('cap').value||0));render();renderHistory();
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 if(!reduced&&window.Lenis){const lenis=new Lenis({lerp:.08});const raf=t=>{lenis.raf(t);requestAnimationFrame(raf)};requestAnimationFrame(raf);}
 if(!reduced&&window.gsap){gsap.registerPlugin(ScrollTrigger);
