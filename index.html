@@ -117,7 +117,8 @@ input:focus,select:focus{outline:2px solid #f0b90b;outline-offset:1px}
 <option value="once">Once</option><option value="weekly">Weekly</option>
 <option value="monthly">Monthly</option></select></label>
 <label>Approvals <input id="approvals" type="number" min="1" max="5" value="1" style="width:64px"></label>
-<input id="discordWebhook" placeholder="Discord webhook for order alerts" style="flex:1"></p>
+<input id="discordWebhook" placeholder="Discord webhook for order alerts" style="flex:1">
+<button class="ghost" id="testWebhook">Test webhook</button></p>
 <div id="merchantQr" class="muted"></div>
 <p class="row"><label>History token <select id="historyFilter">
 <option value="">All tokens</option><option>USDT</option><option>USDC</option>
@@ -344,6 +345,18 @@ $('taxProof').onclick=()=>{download('veilpay-tax-proof.json',JSON.stringify({
  generatedAt:new Date().toISOString(),chain:'BNB Chain mainnet',total:batchTotal(recipients),
  recipients:recipients.map(r=>({name:r.name,amount:r.amount})),note:'Addresses withheld'},null,2),
  'application/json');toast('Tax proof exported','ok');};
+async function notifyDiscord(content){
+ const hook=$('discordWebhook').value.trim();if(!hook)return false;
+ localStorage.setItem('veilpayWebhook',hook);
+ const r=await fetch(hook,{method:'POST',headers:{'content-type':'application/json'},
+  body:JSON.stringify({content})});
+ return r.ok;
+}
+$('discordWebhook').value=localStorage.getItem('veilpayWebhook')||'';
+$('testWebhook').onclick=async()=>{
+ try{const ok=await notifyDiscord('Veilpay webhook connected. Order alerts will appear here.');
+  toast(ok?'Discord webhook works':'Webhook rejected',ok?'ok':'err');}
+ catch(e){toast('Webhook failed: '+e.message,'err');}};
 $('privacySim').onclick=()=>{const p=privacyReport(recipients);
  $('privacySimResult').innerHTML='<b>Before sending:</b> public chain sees one deposit of '+
  batchTotal(recipients)+'. Private: '+p.staysPrivate.join(', ')+
@@ -491,9 +504,7 @@ $('prepare').onclick=async()=>{
    gas:tx.gasLimit?('0x'+BigInt(tx.gasLimit).toString(16)):undefined}]});
   $('status').innerHTML='Private send submitted. Order '+(order.orderId||'')+' · Tx <a href="https://bscscan.com/tx/'+txHash+'" target="_blank" rel="noopener">'+txHash+'</a>';
   toast('Private send submitted','ok');
-  const hook=$('discordWebhook').value.trim();
-  if(hook)fetch(hook,{method:'POST',headers:{'content-type':'application/json'},
-   body:JSON.stringify({content:'Veilpay order '+(order.orderId||'')+' submitted. Tx '+txHash})}).catch(()=>{});
+  notifyDiscord('Veilpay order '+(order.orderId||'')+' submitted. Tx https://bscscan.com/tx/'+txHash).catch(()=>{});
   const hist=JSON.parse(localStorage.getItem('veilpayOrders')||'[]');
   hist.push({time:new Date().toISOString(),orderId:order.orderId||txHash,total,status:'submitted '+txHash});
   localStorage.setItem('veilpayOrders',JSON.stringify(hist));renderHistory();
@@ -505,7 +516,7 @@ $('prepare').onclick=async()=>{
     if(r.ok){const j=await r.json();
      $('status').innerHTML+='<br>Order status: '+j.status;
      if(j.status==='completed'||j.status==='failed'){clearInterval(poll);
-      toast('Order '+j.status,j.status==='completed'?'ok':'err');}}
+      toast('Order '+j.status,j.status==='completed'?'ok':'err');notifyDiscord('Veilpay order '+order.orderId+' '+j.status).catch(()=>{});}}
    }catch(e){clearInterval(poll);}
   },15000);}
  }catch(e){
