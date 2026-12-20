@@ -8,3 +8,13 @@ test('duplicate and invalid rejected',()=>assert.ok(validateBatch([{name:'A',add
 test('total and budget guard',()=>{assert.equal(batchTotal([{amount:10},{amount:2.5}]),12.5);assert.equal(budgetGuard([{amount:10}],20).withinCap,true);});
 test('privacy report separates private and public',()=>{const r=privacyReport([{name:'A',address:A,amount:1}]);assert.ok(r.staysPrivate.length>=3);assert.ok(r.publicOnChain.length>=1);});
 test('private send body targets BNB mainnet',()=>{const b=buildPrivateSendBody({sessionId:'s',nonce:'n',tokenAddress:A,recipients:[{address:B,amount:3}]});assert.equal(b.chainId,56);assert.equal(BNB_CHAIN_ID,56);});
+import {handlePay,handlePrivacy,commands} from '../bot/commands.js';
+test('discord pay command validates and prepares',()=>{
+ const r=handlePay({recipient:A,amount:0.01,agent:'Research Agent'});
+ assert.equal(r.ok,true);assert.equal(r.total,0.01);
+ assert.equal(handlePay({recipient:'bad',amount:1}).ok,false);
+});
+test('discord privacy command and registration shape',()=>{
+ assert.ok(handlePrivacy().message.includes('Private:'));
+ assert.equal(commands[0].name,'veilpay');
+});
