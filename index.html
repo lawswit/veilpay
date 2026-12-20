@@ -54,7 +54,9 @@ animation:toastIn .35s cubic-bezier(.34,1.56,.64,1)}
 <section class="card reveal"><h2>Private payroll batch</h2>
 <p class="muted">Add recipients. Validation, totals, and the privacy report update as you type.</p>
 <table><thead><tr><th>Agent</th><th>Address</th><th>%</th><th>Amount</th><th></th></tr></thead><tbody id="rows"></tbody></table>
-<p class="row"><button class="ghost" id="add">+ Add recipient</button><button class="ghost" id="equal">% Equal split</button>
+<p class="row"><button class="ghost" id="add">+ Add recipient</button>
+<button class="ghost" id="importBatch">⇪ Import batch</button>
+<input id="batchFile" type="file" accept=".csv,.json,.txt" hidden><button class="ghost" id="equal">% Equal split</button>
 <label>Budget cap <input id="cap" type="number" value="1000" style="width:120px"></label>
 <span>Token <span id="tokenPicker" style="display:inline-flex;gap:8px;vertical-align:middle">
 <button type="button" class="ghost tokenBtn" data-token="0x55d398326f99059fF775485246999027B3197955"><img src="https://s2.coinmarketcap.com/static/img/coins/64x64/825.png" alt="USDT" width="22" height="22" style="vertical-align:-5px"> USDT</button>
@@ -231,6 +233,33 @@ function update(){
  $('privacy').innerHTML=p.staysPrivate.map(x=>`<li><b>Private:</b> ${x}</li>`).join('')
   +p.selectivelyDisclosable.map(x=>`<li><b>Selective:</b> ${x}</li>`).join('');
 }
+function parseBatch(text){
+ text=text.trim();
+ if(text.startsWith('[')||text.startsWith('{')){
+  const data=JSON.parse(text);const list=Array.isArray(data)?data:data.recipients;
+  return list.map((r,i)=>({name:r.name||'Agent '+(i+1),address:r.address||r.wallet||'',
+   percent:Number(r.percent||0),amount:Number(r.amount||0)}));
+ }
+ return text.split(/\r?\n/).filter(l=>l.trim()&&!/^name[,;]/i.test(l)).map((line,i)=>{
+  const parts=line.split(/[,;\t]/).map(x=>x.trim());
+  const address=parts.find(p=>/^0x[0-9a-fA-F]{40}$/.test(p))||'';
+  const nums=parts.filter(p=>/^\d+(\.\d+)?$/.test(p)).map(Number);
+  const name=parts.find(p=>p!==address&&!/^\d+(\.\d+)?$/.test(p))||'Agent '+(i+1);
+  return {name,address,percent:nums[0]||0,amount:nums[1]||0};
+ });
+}
+$('importBatch').onclick=()=>$('batchFile').click();
+$('batchFile').addEventListener('change',async()=>{
+ const file=$('batchFile').files[0];if(!file)return;
+ try{
+  const imported=parseBatch(await file.text());
+  if(!imported.length)throw new Error('No recipients found');
+  recipients=imported;
+  if(recipients.every(r=>!r.percent))recipients=equalSplit(recipients,Number($('cap').value||0));
+  else recipients=applyPercentages(recipients,Number($('cap').value||0));
+  render();toast('Imported '+recipients.length+' recipients','ok');
+ }catch(e){toast('Import failed: '+e.message,'err');}
+});
 $('add').onclick=()=>{recipients.push({name:'Agent',address:'',amount:0,percent:0});recipients=equalSplit(recipients,Number($('cap').value||0));render();};
 $('equal').onclick=()=>{recipients=equalSplit(recipients,Number($('cap').value||0));render();};
 $('cap').addEventListener('input',()=>{recipients=applyPercentages(recipients,Number($('cap').value||0));render();});
