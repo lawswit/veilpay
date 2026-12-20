@@ -89,9 +89,9 @@ setTimeout(()=>{t.classList.add('out');setTimeout(()=>t.remove(),320);},4200);};
 import {validateBatch,batchTotal,privacyReport,budgetGuard,applyPercentages,equalSplit,percentageReport} from './payroll.js?v=20261221';
 import {createSession,preparePrivateSend,buildPrivateSendBody,pollOrder} from './hinkal.js?v=20261221';
 import {createConfig,connect,signMessage,getBalance,readContract,http} from 'https://esm.sh/@wagmi/core@2';
-import {injected} from 'https://esm.sh/@wagmi/connectors@5';
+import {injected,walletConnect} from 'https://esm.sh/@wagmi/connectors@5';
 import {bsc} from 'https://esm.sh/@wagmi/core@2/chains';
-const wagmiConfig=createConfig({chains:[bsc],connectors:[injected()],
+const wagmiConfig=createConfig({chains:[bsc],connectors:[injected(),walletConnect({projectId:'9c8b40c7e1f3f9fc7dc510e0a2986d53',showQrModal:true})],
  transports:{[bsc.id]:http()}});
 const $=id=>document.getElementById(id);
 let recipients=[{name:'Research Agent',address:'',amount:0,percent:40},{name:'Security Agent',address:'',amount:0,percent:60}];
@@ -161,11 +161,11 @@ $('signProof').onclick=async()=>{
  }catch(e){$('signStatus').textContent='Signature cancelled or rejected. Nothing was sent.';}
 };
 $('connect').onclick=async()=>{
- if(!window.ethereum){toast('No wallet found. Install MetaMask or OKX Wallet.','err');
-  $('status').textContent='No injected wallet found. Install a wallet to continue.';return;}
+ /* WalletConnect fallback when no injected wallet */
  try{
   $('connect').disabled=true;$('connect').textContent='Connecting...';
-  const result=await connect(wagmiConfig,{connector:injected(),chainId:bsc.id});
+  const connector=window.ethereum?injected():walletConnect({projectId:'9c8b40c7e1f3f9fc7dc510e0a2986d53',showQrModal:true});
+  const result=await connect(wagmiConfig,{connector,chainId:bsc.id});
   account=result.accounts[0];
   $('connect').textContent='◉ '+account.slice(0,6)+'…'+account.slice(-4);
   toast('Wallet connected on BNB Chain','ok');
