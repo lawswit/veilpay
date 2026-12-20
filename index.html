@@ -42,7 +42,12 @@ ul{line-height:1.9;color:var(--muted)}li b{color:var(--text)}
 <p class="muted">Add recipients. Validation, totals, and the privacy report update as you type.</p>
 <table><thead><tr><th>Agent</th><th>Address</th><th>%</th><th>Amount</th><th></th></tr></thead><tbody id="rows"></tbody></table>
 <p class="row"><button class="ghost" id="add">Add recipient</button><button class="ghost" id="equal">Equal % split</button>
-<label>Budget cap <input id="cap" type="number" value="1000" style="width:120px"></label></p>
+<label>Budget cap <input id="cap" type="number" value="1000" style="width:120px"></label>
+<label>Token <select id="token" style="background:#0e1013;border:1px solid var(--line);border-radius:12px;color:var(--text);padding:14px;font-size:17px">
+<option value="0x55d398326f99059fF775485246999027B3197955">USDT</option>
+<option value="0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d">USDC</option>
+<option value="0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c">WBNB</option>
+</select></label></p>
 <p id="errors" class="err"></p>
 <p class="row"><button id="prepare">Prepare private send</button><span id="status" class="muted"></span></p>
 </section>
@@ -115,7 +120,7 @@ $('prepare').onclick=async()=>{
  if(errors.length){$('status').textContent='Fix the batch first: '+errors[0];return;}
  if(!account){$('status').textContent='Connect your wallet first, then prepare again.';$('connect').click();return;}
  const total=batchTotal(recipients);
- const token=prompt('Token contract address on BNB Chain for this payment. Leave empty to use the batch total as the order amount reference.','');
+ const token=$('token').value;
  if(!confirm(`Confirm private send of total ${total} to ${recipients.length} recipient(s) on BNB Chain mainnet? Your wallet will sign a Hinkal session. No funds move until you sign the deposit.`)){$('status').textContent='Cancelled. Nothing was sent.';return;}
  try{
   $('status').textContent='Step 1 of 3: authorizing Hinkal session in your wallet...';
@@ -125,7 +130,7 @@ $('prepare').onclick=async()=>{
   const session=await createSession(fetch,account,signMessage);
   $('status').textContent='Step 2 of 3: preparing private send order...';
   const body=buildPrivateSendBody({sessionId:session.sessionId,nonce:crypto.randomUUID(),
-   tokenAddress:token||'0x0000000000000000000000000000000000000000',recipients});
+   tokenAddress:token,recipients});
   const order=await preparePrivateSend(fetch,body,session.requestSignature||'');
   $('status').textContent='Step 3 of 3: order prepared '+(order.orderId||'')+'. Review the deposit in your wallet to broadcast.';
   if(order.serializedTx){$('status').textContent+=' Deposit transaction is ready for wallet broadcast.';}
