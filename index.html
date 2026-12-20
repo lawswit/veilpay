@@ -160,11 +160,21 @@ $('signProof').onclick=async()=>{
  }catch(e){$('signStatus').textContent='Signature cancelled or rejected. Nothing was sent.';}
 };
 $('connect').onclick=async()=>{
- if(!window.ethereum){$('status').textContent='No injected wallet found. Install a wallet to continue.';return;}
- const result=await connect(wagmiConfig,{connector:injected(),chainId:bsc.id});account=result.accounts[0];
- try{/* wagmi connects directly on BNB Chain */}catch(e){}
- $('connect').textContent=account.slice(0,6)+'…'+account.slice(-4);
- $('status').textContent='Wallet connected on BNB Chain.';
+ if(!window.ethereum){toast('No wallet found. Install MetaMask or OKX Wallet.','err');
+  $('status').textContent='No injected wallet found. Install a wallet to continue.';return;}
+ try{
+  $('connect').disabled=true;$('connect').textContent='Connecting...';
+  const result=await connect(wagmiConfig,{connector:injected(),chainId:bsc.id});
+  account=result.accounts[0];
+  $('connect').textContent='◉ '+account.slice(0,6)+'…'+account.slice(-4);
+  toast('Wallet connected on BNB Chain','ok');
+  $('status').textContent='Connected '+account.slice(0,6)+'…'+account.slice(-4)+' on BNB Chain.';
+  $('signProof').disabled=false;$('signReason').textContent='Ready: signature is free and moves no funds.';
+  loadHoldings();update();
+ }catch(e){
+  toast('Connect failed: '+(e.shortMessage||e.message||'rejected'),'err');
+  $('status').textContent='Connect failed: '+(e.shortMessage||e.message||'wallet rejected the request')+'. Try again.';
+ }finally{$('connect').disabled=false;}
 };
 $('prepare').onclick=async()=>{
  const errors=validateBatch(recipients);
