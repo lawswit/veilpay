@@ -85,7 +85,7 @@ button{padding:9px 14px;font-size:14px}
 <p id="signStatus" class="muted"></p>
 <p class="row"><button id="prepare">➤ Prepare private send</button><span id="status" class="muted"></span></p>
 <p id="prepareReason" class="muted" style="color:#e8b10e"></p>
-<p id="usdValue" class="muted"></p>
+<p id="usdValue" class="muted"></p><p id="feeEstimate" class="muted"></p>
 <div id="orderHistory" class="muted" style="margin-top:16px"></div>
 </section>
 <aside>
@@ -240,6 +240,8 @@ function update(){
  const tokenNow=$('token')?$('token').value:'';
  const isBnb=tokenNow==='native'||tokenNow.toLowerCase().includes('bb4cdb');
  const usd=isBnb?totalNow*(window.bnbUsd||0):totalNow;
+ if($('feeEstimate'))$('feeEstimate').textContent=
+  'Estimated fee: shown by Hinkal order before deposit · Gas paid in BNB';
  if($('usdValue'))$('usdValue').textContent=window.bnbUsd||!isBnb?
   'Batch value: $'+usd.toFixed(4)+(isBnb?' (BNB $'+Number(window.bnbUsd).toLocaleString()+')':'')+' · Minimum $0.01':'Fetching BNB price...';
  const reasons=[];
@@ -398,6 +400,8 @@ $('prepare').onclick=async()=>{
    tokenAddress:token,recipients});
   body.timestamp=Date.now();const order=await preparePrivateSend(fetch,body,await hinkalSign(session,'POST /private-send',JSON.stringify(body)));
   const provider=window.ethereum||wcProvider;
+  if(order.fee!==undefined)$('feeEstimate').textContent=
+   'Hinkal fee: '+order.fee+' · Amount in: '+(order.amountIn||'')+' · Amount out: '+(order.amountOut||'');
   if(order.approvalAddress&&token!=='native'){
    $('status').textContent='Approve token spend in your wallet...';toast('Approve USDT spend');
    const amountWei=BigInt(Math.round(total*1e6))*10n**12n;
@@ -420,6 +424,17 @@ $('prepare').onclick=async()=>{
   const hist=JSON.parse(localStorage.getItem('veilpayOrders')||'[]');
   hist.push({time:new Date().toISOString(),orderId:order.orderId||txHash,total,status:'submitted '+txHash});
   localStorage.setItem('veilpayOrders',JSON.stringify(hist));renderHistory();
+  if(order.orderId){const poll=setInterval(async()=>{
+   try{const q='sessionId='+session.sessionId+'&nonce='+crypto.randomUUID();
+    const sig=await hinkalSign(session,'GET /private-send/:orderId',q);
+    const r=await fetch(HINKAL_API+'/private-send/'+order.orderId+'?'+q,
+     {headers:{'x-hinkal-request-signature':sig}});
+    if(r.ok){const j=await r.json();
+     $('status').innerHTML+='<br>Order status: '+j.status;
+     if(j.status==='completed'||j.status==='failed'){clearInterval(poll);
+      toast('Order '+j.status,j.status==='completed'?'ok':'err');}}
+   }catch(e){clearInterval(poll);}
+  },15000);}
  }catch(e){
   toast('Hinkal step stopped, no funds moved','err');$('status').textContent='Hinkal step stopped: '+e.message+'. Batch is intact, no funds moved. Check wallet network is BNB Chain and try again.';
  }
