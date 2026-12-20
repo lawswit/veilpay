@@ -47,6 +47,7 @@ ul{line-height:1.9;color:var(--muted)}li b{color:var(--text)}
 <option value="0x55d398326f99059fF775485246999027B3197955">₮ USDT</option>
 <option value="0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d">$ USDC</option>
 <option value="0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c">◆ WBNB</option>
+<option value="native">◆ BNB (native)</option>
 </select></label></p>
 <p id="errors" class="err"></p>
 <p class="row"><button id="prepare">➤ Prepare private send</button><span id="status" class="muted"></span></p>
@@ -89,6 +90,14 @@ function update(){
  $('errors').textContent=[...errors,percentageReport(recipients).message].join(' · ');
  $('total').textContent=batchTotal(recipients).toLocaleString();
  const g=budgetGuard(recipients,Number($('cap').value||0));
+ const reasons=[];
+ if(errors.length)reasons.push(errors[0]);
+ if(!account)reasons.push('Connect Wallet first');
+ if(!g.withinCap)reasons.push('Total exceeds budget cap');
+ $('prepareReason').textContent=reasons.length?'Prepare unavailable: '+reasons.join(' · '):'Ready to prepare. You will confirm the exact amount before signing.';
+ $('prepare').disabled=reasons.length>0;
+ $('prepare').style.opacity=reasons.length?'.45':'1';
+ $('prepare').title=reasons.join(' · ');
  $('budget').innerHTML=g.withinCap?`<span class="ok">Within budget cap.</span> Headroom ${g.headroom.toLocaleString()}.`:`<span class="err">Over budget cap by ${Math.abs(g.headroom).toLocaleString()}.</span>`;
  const p=privacyReport(recipients);
  $('privacy').innerHTML=p.staysPrivate.map(x=>`<li><b>Private:</b> ${x}</li>`).join('')
@@ -98,6 +107,7 @@ $('add').onclick=()=>{recipients.push({name:'Agent',address:'',amount:0,percent:
 $('equal').onclick=()=>{recipients=equalSplit(recipients,Number($('cap').value||0));render();};
 $('cap').addEventListener('input',()=>{recipients=applyPercentages(recipients,Number($('cap').value||0));render();});
 let account=null;
+$('connect').title='Connect an injected wallet on BNB Chain';
 $('connect').onclick=async()=>{
  if(!window.ethereum){$('status').textContent='No injected wallet found. Install a wallet to continue.';return;}
  const accounts=await ethereum.request({method:'eth_requestAccounts'});account=accounts[0];
