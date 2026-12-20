@@ -55,15 +55,6 @@ ul{line-height:1.9;color:var(--muted)}li b{color:var(--text)}
 <section class="card reveal"><h3>Batch total</h3><div class="stat" id="total">0</div><p class="muted" id="budget"></p></section>
 <section class="card reveal"><h3>What stays private</h3><ul id="privacy"></ul></section>
 </aside></div>
-<section class="card reveal"><h2>Wallet import and export</h2>
-<p class="muted">Keys stay in this browser. Never paste a private key into Discord or any chat. Export is encrypted with your passphrase.</p>
-<p><label>Private key <input id="pk" type="password" autocomplete="off" placeholder="64 hex characters"></label></p>
-<p><label>Passphrase <input id="pass" type="password" autocomplete="new-password" placeholder="At least 8 characters"></label></p>
-<p class="row"><button class="ghost" id="importPk">↓ Import key</button>
-<button class="ghost" id="exportPk">↑ Export encrypted</button>
-<button class="ghost" id="importFileBtn">▣ Import encrypted file</button>
-<input id="keyFile" type="file" accept=".json,application/json" hidden></p>
-<p id="keyStatus" class="muted"></p></section>
 <section class="card reveal"><h2>How the flow works</h2>
 <ul>
 <li><b>Connect and authorize.</b> Your wallet signs a Hinkal session. Keys never leave the wallet.</li>
@@ -79,7 +70,6 @@ ul{line-height:1.9;color:var(--muted)}li b{color:var(--text)}
 <script type="module">
 import {validateBatch,batchTotal,privacyReport,budgetGuard,applyPercentages,equalSplit,percentageReport} from './payroll.js?v=20261221';
 import {createSession,preparePrivateSend,buildPrivateSendBody,pollOrder} from './hinkal.js?v=20261221';
-import {normalizePrivateKey,exportEncryptedKey,importEncryptedKey,maskKey} from './keystore.js?v=20261221';
 const $=id=>document.getElementById(id);
 let recipients=[{name:'Research Agent',address:'',amount:0,percent:40},{name:'Security Agent',address:'',amount:0,percent:60}];
 function render(){
@@ -138,24 +128,7 @@ $('prepare').onclick=async()=>{
   $('status').textContent='Hinkal step stopped: '+e.message+'. Batch is intact, no funds moved. Check wallet network is BNB Chain and try again.';
  }
 };
-recipients=applyPercentages(recipients,Number($('cap').value||0));let importedKey=null;
-$('importPk').onclick=()=>{try{importedKey=normalizePrivateKey($('pk').value);$('pk').value='';
- $('keyStatus').textContent='Wallet imported locally: '+maskKey(importedKey)+'. Key is held in memory only.';}
- catch(e){$('keyStatus').textContent=e.message;}};
-$('exportPk').onclick=async()=>{try{
- const key=importedKey||normalizePrivateKey($('pk').value);
- const json=await exportEncryptedKey(key,$('pass').value);
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([json],{type:'application/json'}));
- a.download='veilpay-keystore.json';a.click();URL.revokeObjectURL(a.href);
- $('keyStatus').textContent='Encrypted keystore downloaded. Keep the passphrase separate from the file.';}
- catch(e){$('keyStatus').textContent=e.message;}};
-$('importFileBtn').onclick=()=>$('keyFile').click();
-$('keyFile').addEventListener('change',async()=>{try{
- const file=$('keyFile').files[0];if(!file)return;
- importedKey=await importEncryptedKey(await file.text(),$('pass').value);
- $('keyStatus').textContent='Encrypted keystore imported locally: '+maskKey(importedKey)+'.';}
- catch(e){$('keyStatus').textContent='Import failed. Check passphrase and file.';}});
-recipients=applyPercentages(recipients,Number($('cap').value||0));render();
+recipients=applyPercentages(recipients,Number($('cap').value||0));recipients=applyPercentages(recipients,Number($('cap').value||0));render();
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 if(!reduced&&window.Lenis){const lenis=new Lenis({lerp:.08});const raf=t=>{lenis.raf(t);requestAnimationFrame(raf)};requestAnimationFrame(raf);}
 if(!reduced&&window.gsap){gsap.registerPlugin(ScrollTrigger);
