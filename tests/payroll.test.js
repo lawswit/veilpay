@@ -108,3 +108,22 @@ test('discord webhook is per wallet, isolated and locked without wallet',()=>{
  assert.equal(loadWalletWebhook(store,A),'');
  assert.equal(loadWalletWebhook(store,B),'https://discord.com/api/webhooks/2/secret-b');
 });
+import {readFileSync} from 'node:fs';
+test('connect handler survives init: account declared before webhook load (TDZ regression)',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const decl=html.indexOf('let account=null');
+ const load=html.indexOf('\nloadWalletWebhook();');
+ const handler=html.indexOf("$('connect').onclick");
+ assert.ok(decl>-1&&load>-1&&handler>-1);
+ assert.ok(decl<load,'account must be declared before loadWalletWebhook() runs');
+ assert.equal(html.split('let account=null').length-1,1);
+ assert.ok(html.includes("method:'eth_requestAccounts'"));
+ assert.ok(html.includes('loadWalletConnect'));
+});
+test('webhook success message names truncated active wallet',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ assert.ok(html.includes("'Veilpay webhook connected. on '+account.slice(0,5)+'...'+account.slice(-4)+' wallet Order alerts will appear here.'"));
+ const acct='0x38a5B85cBB547F6a757377fcDcB6Ca1d5504975d';
+ assert.equal('Veilpay webhook connected. on '+acct.slice(0,5)+'...'+acct.slice(-4)+' wallet Order alerts will appear here.',
+  'Veilpay webhook connected. on 0x38a...975d wallet Order alerts will appear here.');
+});

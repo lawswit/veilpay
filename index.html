@@ -532,6 +532,7 @@ async function loadWalletConnect(){
  return wcProvider;
 }
 const $=id=>document.getElementById(id);
+let account=null;let activeProvider=null;
 let recipients=[{name:'Research Agent',address:'',amount:0,percent:40},{name:'Security Agent',address:'',amount:0,percent:60}];
 function render(){
  $('rows').innerHTML=recipients.map((r,i)=>`<tr>
@@ -661,7 +662,7 @@ $('addApproval').onclick=async()=>{
  try{const msg='Veilpay batch approval\nTotal: '+batchTotal(recipients)+' '+tokenSymbol()
    +'\nRecipients: '+recipients.length+'\nTime: '+new Date().toISOString();
   const hex='0x'+[...new TextEncoder().encode(msg)].map(b=>b.toString(16).padStart(2,'0')).join('');
-  const provider=window.ethereum||wcProvider;
+  const provider=activeProvider||window.ethereum||wcProvider;
   const sig=await provider.request({method:'personal_sign',params:[hex,account]});
   if(!approvalsList.some(a=>a.address.toLowerCase()===account.toLowerCase()))
    approvalsList.push({address:account,signature:sig,time:new Date().toISOString()});
@@ -687,7 +688,7 @@ async function deriveBatchKey(password,salt){
  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);
  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:150000,hash:'SHA-256'},base,
   {name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
-$('encryptBatch').onclick=async()=>{const pw=$('batchPassword').value;
+$('encryptBatch').onclick=async()=>{try{const pw=$('batchPassword').value;
  if(pw.length<8){toast('Password min 8 characters','err');return;}
  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
  const key=await deriveBatchKey(pw,salt);
@@ -695,7 +696,8 @@ $('encryptBatch').onclick=async()=>{const pw=$('batchPassword').value;
  download('veilpay-batch-encrypted.json',JSON.stringify({type:'veilpay-encrypted-batch',version:1,
   kdf:'PBKDF2-SHA256-150k',salt:b64(salt),iv:b64(iv),cipher:b64(cipher)},null,2),'application/json');
  $('encryptOut').textContent='Encrypted with your password. Keep both file and password.';
- toast('Encrypted batch exported','ok');};
+ toast('Encrypted batch exported','ok');
+ }catch(e){$('encryptOut').textContent='Encrypt failed: '+e.message;toast('Encrypt failed: '+e.message,'err');}};
 $('decryptBatch').onclick=()=>$('encryptedFile').click();
 $('encryptedFile').addEventListener('change',async()=>{const file=$('encryptedFile').files[0];if(!file)return;
  try{const data=JSON.parse(await file.text());
@@ -757,7 +759,7 @@ $('saveWebhook').onclick=()=>{
  catch(e){$('webhookOut').textContent=e.message;toast('Save failed: '+e.message,'err');}};
 $('testWebhook').onclick=async()=>{
  try{saveWalletWebhook();
-  const ok=await notifyDiscord('Veilpay webhook connected. Order alerts will appear here.');
+  const ok=await notifyDiscord('Veilpay webhook connected. on '+account.slice(0,5)+'...'+account.slice(-4)+' wallet Order alerts will appear here.');
   $('webhookOut').textContent=ok?'Connected. Order submitted/completed alerts go here.':'Webhook rejected.';
   toast(ok?'Discord webhook works':'Webhook rejected',ok?'ok':'err');}
  catch(e){$('webhookOut').textContent=e.message;toast('Webhook failed: '+e.message,'err');}};
@@ -785,7 +787,7 @@ $('exportBatch').onclick=()=>{
   .map(r=>[r.name,r.address,r.percent,r.amount].join(',')).join('\n');
  download('veilpay-batch.csv',csv,'text/csv');toast('Batch exported','ok');
 };
-$('exportDisclosure').onclick=async()=>{
+$('exportDisclosure').onclick=async()=>{try{
  const p=privacyReport(recipients);
  const report={generatedAt:new Date().toISOString(),chain:'BNB Chain mainnet',
   token:$('token').value,total:batchTotal(recipients),recipients:recipients.length,
@@ -797,7 +799,7 @@ $('exportDisclosure').onclick=async()=>{
  download('veilpay-auditor-disclosure.json',
   JSON.stringify({...report,reportHash:'0x'+hash},null,2),'application/json');
  toast('Auditor disclosure exported','ok');
-};
+ }catch(e){toast('Disclosure failed: '+e.message,'err');}};
 $('csvTemplate').onclick=()=>{
  const csv='name,address,percent\nResearch Agent,0x0000000000000000000000000000000000000001,50\nSecurity Agent,0x0000000000000000000000000000000000000002,50\n';
  const a=document.createElement('a');
@@ -819,7 +821,6 @@ $('batchFile').addEventListener('change',async()=>{
 $('add').onclick=()=>{recipients.push({name:'Agent',address:'',amount:0,percent:0});recipients=equalSplit(recipients,Number($('cap').value||0));render();};
 $('equal').onclick=()=>{recipients=equalSplit(recipients,Number($('cap').value||0));render();};
 $('cap').addEventListener('input',()=>{recipients=applyPercentages(recipients,Number($('cap').value||0));render();});
-let account=null;
 fetch('https://api.coingecko.com/api/v3/simple/price?ids=binancecoin&vs_currencies=usd')
  .then(r=>r.json()).then(j=>{window.bnbUsd=j.binancecoin.usd;update();})
  .catch(()=>{window.bnbUsd=0;});
@@ -836,9 +837,9 @@ async function loadHoldings(){
  for(const [symbol,addr,dec,icon] of TOKENS){
   try{
    let raw;
-   if(addr==='native'){raw=await ethereum.request({method:'eth_getBalance',params:[account,'latest']});}
+   if(addr==='native'){raw=await (activeProvider||window.ethereum).request({method:'eth_getBalance',params:[account,'latest']});}
    else{const data='0x70a08231'+account.slice(2).padStart(64,'0');
-    raw=await ethereum.request({method:'eth_call',params:[{to:addr,data},'latest']});}
+    raw=await (activeProvider||window.ethereum).request({method:'eth_call',params:[{to:addr,data},'latest']});}
    const amount=Number(BigInt(raw))/10**dec;
    rows.push(`<span style="margin-right:18px"> ${symbol} <b>${amount.toLocaleString(undefined,{maximumFractionDigits:6})}</b></span>`);
   }catch(e){rows.push(symbol+' unavailable');}
@@ -850,35 +851,63 @@ $('signProof').onclick=async()=>{
  try{
   const message=`Veilpay ownership proof\nWallet: ${account}\nChain: BNB Chain mainnet (56)\nTime: ${new Date().toISOString()}`;
   const hex='0x'+[...new TextEncoder().encode(message)].map(b=>b.toString(16).padStart(2,'0')).join('');
-  const provider=window.ethereum||wcProvider;
+  const provider=activeProvider||window.ethereum||wcProvider;
   const sig=await provider.request({method:'personal_sign',params:[hex,account]});
   toast('Ownership proof signed','ok');$('signProof').style.display='none';$('signReason').style.display='none';$('signStatus').textContent='Ownership proof signed: '+sig.slice(0,18)+'…'+sig.slice(-8)+' (no funds moved, no gas)';
  }catch(e){$('signStatus').textContent='Signature cancelled or rejected. Nothing was sent.';}
 };
+function injectedProvider(){
+ const eth=window.ethereum;if(!eth)return null;
+ if(Array.isArray(eth.providers)&&eth.providers.length)
+  return eth.providers.find(x=>x.isMetaMask)||eth.providers[0];
+ return eth;
+}
+const withTimeout=(promise,ms,label)=>Promise.race([promise,
+ new Promise((_,rej)=>setTimeout(()=>rej(new Error(label+' timed out after '+(ms/1000)+'s. Check the wallet popup, unlock the wallet, then try again.')),ms))]);
 $('connect').onclick=async()=>{
- /* WalletConnect fallback when no injected wallet */
+ const btn=$('connect');
  try{
-  $('connect').disabled=true;$('connect').textContent='Connecting...';
-  if(window.ethereum){
-   const accounts=await window.ethereum.request({method:'eth_requestAccounts'});
+  btn.disabled=true;btn.textContent='Connecting...';
+  $('status').textContent='Connecting wallet... approve the request in your wallet.';
+  const injected=injectedProvider();
+  if(injected){
+   activeProvider=injected;
+   const accounts=await withTimeout(injected.request({method:'eth_requestAccounts'}),60000,'Wallet connect');
+   if(!accounts||!accounts[0])throw new Error('Wallet returned no account. Unlock the wallet and try again.');
    account=accounts[0];
-   try{await window.ethereum.request({method:'wallet_switchEthereumChain',params:[{chainId:'0x38'}]});}catch(e){}
+   try{await injected.request({method:'wallet_switchEthereumChain',params:[{chainId:'0x38'}]});}
+   catch(e){
+    if(e&&e.code===4902){
+     await injected.request({method:'wallet_addEthereumChain',params:[{chainId:'0x38',chainName:'BNB Smart Chain',
+      nativeCurrency:{name:'BNB',symbol:'BNB',decimals:18},
+      rpcUrls:['https://bsc-dataseed.binance.org'],blockExplorerUrls:['https://bscscan.com']}]});
+    }else if(e&&e.code===4001){throw new Error('Network switch to BNB Chain was rejected in the wallet.');}
+   }
   }else{
-   const provider=await loadWalletConnect();
-   await provider.connect();
-   account=provider.accounts[0];
+   $('status').textContent='No browser wallet found. Opening WalletConnect QR...';
+   const provider=await withTimeout(loadWalletConnect(),45000,'WalletConnect load');
+   await withTimeout(provider.connect(),120000,'WalletConnect connect');
+   if(!provider.accounts||!provider.accounts[0])throw new Error('WalletConnect returned no account. Scan the QR again.');
+   activeProvider=provider;account=provider.accounts[0];
   }
-  $('connect').textContent='◉ '+account.slice(0,6)+'…'+account.slice(-4);
+  btn.textContent='◉ '+account.slice(0,6)+'…'+account.slice(-4);
   toast('Wallet connected on BNB Chain','ok');
   $('status').textContent='Connected '+account.slice(0,6)+'…'+account.slice(-4)+' on BNB Chain.';
   $('signProof').disabled=false;$('signReason').textContent='Ready: signature is free and moves no funds.';
   loadHoldings();loadWalletWebhook();update();
  }catch(e){
-  toast('Connect failed: '+(e.shortMessage||e.message||'rejected'),'err');
-  $('status').textContent='Connect failed: '+(e.shortMessage||e.message||'wallet rejected the request')+'. Try again.';
- }finally{$('connect').disabled=false;}
+  console.error('Veilpay connect failed',e);
+  account=null;
+  const msg=(e&&e.code===4001)?'Request rejected in the wallet. Click Connect Wallet and approve it.'
+   :((e&&e.shortMessage)||(e&&e.message)||'wallet rejected the request');
+  btn.textContent='◉ Connect Wallet';
+  toast('Connect failed: '+msg,'err');
+  $('status').textContent='Connect failed: '+msg;
+  loadWalletWebhook();update();
+ }finally{btn.disabled=false;}
 };
-if(window.ethereum&&window.ethereum.on)window.ethereum.on('accountsChanged',accounts=>{
+const eth0=injectedProvider();
+if(eth0&&eth0.on)eth0.on('accountsChanged',accounts=>{
  account=accounts&&accounts[0]?accounts[0]:null;
  $('connect').textContent=account?'◉ '+account.slice(0,6)+'…'+account.slice(-4):'◉ Connect Wallet';
  loadWalletWebhook();update();});
@@ -892,13 +921,13 @@ $('prepare').onclick=async()=>{
   $('status').textContent='Authorizing Hinkal session...';toast('Sign the Hinkal session in your wallet');
   const signMessage=async message=>{
    const hex='0x'+[...new TextEncoder().encode(message)].map(b=>b.toString(16).padStart(2,'0')).join('');
-   return ethereum.request({method:'personal_sign',params:[hex,account]});};
+   return (activeProvider||window.ethereum).request({method:'personal_sign',params:[hex,account]});};
   const session=await createSession(fetch,account,signMessage);
   $('status').textContent='Preparing private order...';
   const body=buildPrivateSendBody({sessionId:session.sessionId,nonce:crypto.randomUUID(),
    tokenAddress:token,recipients});
   body.timestamp=Date.now();const order=await preparePrivateSend(fetch,body,await hinkalSign(session,'POST /private-send',JSON.stringify(body)));
-  const provider=window.ethereum||wcProvider;
+  const provider=activeProvider||window.ethereum||wcProvider;
   if(order.fee!==undefined)$('feeEstimate').textContent=
    'Hinkal fee: '+order.fee+' · Amount in: '+(order.amountIn||'')+' · Amount out: '+(order.amountOut||'');
   const tx=order.txData||{};
