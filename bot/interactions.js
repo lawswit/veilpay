@@ -165,9 +165,20 @@ const releaseLock = (userId, command) =>
   inFlight.delete(userId + ':' + command);
 async function editOriginal(interaction, payload, fetchFn = fetch) {
   const url = `https://discord.com/api/v10/webhooks/${interaction.application_id}/${interaction.token}/messages/@original`;
-  const r = await fetchFn(url, {method: 'PATCH',
-    headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)});
-  if (!r.ok) throw new Error('followup ' + r.status);
+  // Timeout + one retry: a hung followup edit leaves the user staring
+  // at "thinking..." forever, which reads as a dead bot.
+  let lastErr;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const r = await fetchFn(url, {method: 'PATCH',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(10000)});
+      if (!r.ok) throw new Error('followup ' + r.status);
+      return;
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr;
 }
 function defer(store, interaction, command, userId, opt, fromMessage, fetchFn) {
   // Fire and forget after the ack is sent by the HTTP handler.
@@ -275,6 +286,21 @@ export function createInteractionsServer({publicKeyHex, store}) {
     };
     if (req.method === 'GET' && req.url === '/health')
       return send(200, {ok: true, service: 'veilpay-interactions'});
+    // Full health: also prove outbound egress works. The VM egress
+    // proxy credential is bound to the launching exec session, so a
+    // bot started by systemd can receive interactions but every
+    // outbound fetch (RPC/Hinkal/Discord followup) is cancelled and
+    // deferred replies stick on "thinking...". Health watchers must
+    // check this and relaunch the bot from an exec session if false.
+    if (req.method === 'GET' && req.url === '/health/full') {
+      fetch('https://discord.com/api/v10/gateway',
+        {signal: AbortSignal.timeout(8000)})
+        .then(r => send(r.ok ? 200 : 502,
+          {ok: r.ok, service: 'veilpay-interactions', outbound: r.status}))
+        .catch(e => send(502, {ok: false,
+          service: 'veilpay-interactions', outbound: String(e.cause?.code || e.message)}));
+      return;
+    }
     if (req.method !== 'POST') return send(404, {error: 'not found'});
     const chunks = [];
     req.on('data', c => chunks.push(c));

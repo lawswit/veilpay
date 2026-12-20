@@ -1,0 +1,20 @@
+[Unit]
+Description=Veilpay Discord bot (interactions + tunnel supervisor)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment=HOME=/home/hatch
+Environment=NODE_USE_ENV_PROXY=1
+Environment=NODE_EXTRA_CA_CERTS=/run/hatch/egress-tls/ca-bundle.pem
+EnvironmentFile=/etc/veilpay-bot.env
+WorkingDirectory=/home/hatch/workspace/hackathon/bnb-privacy-2026-12-20/veilpay/bot
+ExecStart=/bin/bash /home/hatch/workspace/hackathon/bnb-privacy-2026-12-20/veilpay/bot/supervisor.sh
+Restart=always
+RestartSec=5
+StandardOutput=append:/tmp/veilpay-supervisor.log
+StandardError=append:/tmp/veilpay-supervisor.log
+
+[Install]
+WantedBy=multi-user.target
