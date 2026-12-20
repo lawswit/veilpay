@@ -4,7 +4,8 @@
 // index.js so payroll details stay out of public channels.
 import {validateBatch,batchTotal,privacyReport} from '../src/lib/payroll.js';
 import {validateDiscordWebhook} from '../src/lib/features.js';
-import {walletOptions,NEVER} from './wallet.js';
+import {walletHelp,handleWalletGenerate,handleWalletImport,handleWalletBalance,handleWalletExport,handleWalletDelete,handleWalletSend,handleWalletList,handleWalletSwitch,handleWalletReceive,handleWalletHistory,handleGas,handleWalletSettings,handleWalletBackup,handleWalletRestore,handleWalletBatch,handleWalletSwap,handlePriceAlert,handleScheduleAdd,handleScheduleList,handleScheduleExecute} from './wallet.js';
+export {handleWalletGenerate,handleWalletImport,handleWalletBalance,handleWalletExport,handleWalletDelete,handleWalletSend,handleWalletList,handleWalletSwitch,handleWalletReceive,handleWalletHistory,handleGas,handleWalletSettings,handleWalletBackup,handleWalletRestore,handleWalletBatch,handleWalletSwap,handlePriceAlert,handleScheduleAdd,handleScheduleList,handleScheduleExecute};
 import {parseTemplateRecipients,validateTemplate,templateToCsv,useTemplate,formatTemplate} from './templates.js';
 import {isOrderId,isTxHash,txStatus,formatOrder} from './orders.js';
 import {connectedMessage,orderAlertMessage,sendWebhook,maskWebhook,truncateAddress} from './alerts.js';
@@ -40,13 +41,20 @@ export const commands=[
    {name:'template-delete',description:'Delete a batch template',type:1,options:[
     {name:'name',description:'Template name',type:3,required:true}]},
    {name:'alerts-set',description:'Save your Discord webhook for order alerts',type:1,options:[
-    {name:'webhook',description:'Discord webhook URL (secret, stored on bot host only)',type:3,required:true},
+    {name:'webhook',description:'Discord webhook URL (secret)',type:3,required:true},
     {name:'wallet',description:'Wallet address these alerts belong to',type:3,required:true}]},
    {name:'alerts-test',description:'Send a test alert to your webhook',type:1},
    {name:'alerts-status',description:'Show your alert configuration',type:1},
    {name:'alerts-off',description:'Remove your alert webhook',type:1},
    {name:'privacy',description:'Show what stays private',type:1},
-   {name:'wallet',description:'Link or generate a treasury wallet safely',type:1}
+   {name:'wallet',description:'Your bot wallet: buttons for everything',type:1},
+   {name:'wallet-balance',description:'Show BNB and USDT balance',type:1},
+   {name:'wallet-list',description:'List your wallets',type:1},
+   {name:'wallet-receive',description:'Receive address and QR',type:1},
+   {name:'wallet-history',description:'Recent transactions',type:1},
+   {name:'gas',description:'Gas and BNB price',type:1},
+   {name:'price',description:'BNB price alert',type:1},
+   {name:'schedule-list',description:'List scheduled payments',type:1}
   ]}];
 
 export function handlePay({recipient,amount,agent='Agent'}){
@@ -64,9 +72,7 @@ export function handlePrivacy(){
   '.\nPublic on-chain: '+p.publicOnChain.join(', ')+'.'};
 }
 
-export function handleWallet(){
- return {ok:true,message:walletOptions().map(o=>`${o.label}: ${o.detail}`).join('\n')+'\n'+NEVER.join('\n')};
-}
+export function handleWallet(){return {ok:true,message:walletHelp()};}
 
 export function handleTrack(store,userId,{order,tx='',token='',amount=null}){
  if(!isOrderId(order))return {ok:false,message:'Order ID must be the UUID shown in Veilpay.'};

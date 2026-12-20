@@ -35,9 +35,7 @@ export function mainMenu() {
       '**Pay agents. Reveal nothing.**\n' +
       'One private order pays many AI agents and contractors through ' +
       'Hinkal private routing on BNB Chain.\n\n' +
-      'Tap a button to navigate. Nothing here is posted publicly, and ' +
-      'the bot never handles private keys or funds — signing always ' +
-      'happens in your wallet in the Veilpay app.',
+      'Tap a button. All replies are private to you.',
     components: [
       row(btn('pay', 'Pay', 3, '💸'), btn('status', 'Status', 1, '🔎'),
           btn('templates', 'Templates', 1, '🗂️'), btn('alerts', 'Alerts', 1, '🔔')),
@@ -98,14 +96,33 @@ const SECTIONS = {
       backRow(),
     ],
   }),
+  wallet: () => screen({
+    title: '👛 Wallet',
+    description:
+      'Generate or import a wallet, fund it, then send BNB/USDT.\n' +
+      'Key is encrypted with your password. Hot wallet: small funds only.',
+    components: [
+      row(btn('modal:wallet-generate', 'Generate', 3), btn('modal:wallet-import', 'Import', 1),
+          btn('run:wallet-balance', 'Balance', 1), btn('run:wallet-receive', 'Receive QR', 1)),
+      row(btn('modal:wallet-send', 'Send', 3), btn('modal:wallet-batch', 'Batch pay', 3),
+          btn('modal:wallet-swap', 'Swap', 1), btn('run:wallet-history', 'History', 2)),
+      row(btn('run:wallet-list', 'Wallets', 2), btn('modal:wallet-switch', 'Switch', 2),
+          btn('modal:wallet-settings', 'Settings', 2), btn('run:gas', 'Gas', 2)),
+      row(btn('modal:wallet-backup', 'Backup', 2), btn('modal:wallet-restore', 'Restore', 2),
+          btn('modal:price', 'Price alert', 2), btn('modal:schedule-add', 'Schedule', 2)),
+      row(btn('run:schedule-list', 'Schedules', 2), btn('modal:schedule-execute', 'Execute', 1),
+          btn('modal:wallet-export', 'Export', 2), btn('modal:wallet-delete', 'Delete', 4),
+          btn('menu', '⬅ Menu', 2)),
+    ],
+  }),
   help: () => screen({
     title: '❓ Help',
     description:
       'Start with `/veilpay menu` and tap through the buttons.\n\n' +
       '**Pay** prepare a payment · **Status** check or track an order · ' +
       '**Templates** saved recipient splits · **Alerts** webhook ' +
-      'notifications · **Privacy** what stays private · **Wallet** safe ' +
-      'linking options.\n\n' +
+      'notifications · **Privacy** what stays private · **Wallet** generate, ' +
+      'import, balance, send, export.\n\n' +
       'Every slash command still works too, e.g. `/veilpay status`, ' +
       '`/veilpay template-list`. All replies are private to you.',
     components: [backRow()],
@@ -119,13 +136,15 @@ export function sectionMenu(section) {
 
 // Result screen for a finished action, with a way back to its section
 // and to the main menu so the user is never stranded.
-export function resultScreen(title, message, section) {
+export function resultScreen(title, message, section, image) {
   const nav = section && SECTIONS[section]
     ? row(btn(section, '⬅ Back', 2), btn('menu', 'Main menu', 1))
     : backRow();
-  return screen({
+  const payload = screen({
     title, description: String(message).slice(0, 4000), components: [nav],
   });
+  if (image) payload.embeds[0].image = { url: image };
+  return payload;
 }
 
 // --- Modals -------------------------------------------------------------
@@ -167,6 +186,65 @@ export const MODALS = {
   'template-delete': () => modal('template-delete', 'Delete batch template', [
     field('name', 'Template name'),
   ]),
+  'wallet-generate': () => modal('wallet-generate', 'Generate wallet', [
+    field('name', 'Wallet name', { required: false, placeholder: 'Main' }),
+    field('password', 'Set password (min 8, do not forget)', { maxLength: 100 }),
+  ]),
+  'wallet-switch': () => modal('wallet-switch', 'Switch wallet', [
+    field('number', 'Wallet number (see Wallets)', { placeholder: '1' }),
+  ]),
+  'wallet-batch': () => modal('wallet-batch', 'Batch pay', [
+    field('token', 'Token: BNB or USDT', { placeholder: 'USDT' }),
+    field('total', 'Total amount', { placeholder: '100' }),
+    field('recipients', 'Name,0xAddress,percent; ...', { style: 2, maxLength: 1000 }),
+    field('password', 'Wallet password', { maxLength: 100 }),
+  ]),
+  'wallet-swap': () => modal('wallet-swap', 'Swap BNB / USDT', [
+    field('direction', 'Direction: BNB>USDT or USDT>BNB', { placeholder: 'BNB>USDT' }),
+    field('amount', 'Amount', { placeholder: '0.01' }),
+    field('password', 'Wallet password', { maxLength: 100 }),
+  ]),
+  'wallet-settings': () => modal('wallet-settings', 'Whitelist + daily limit', [
+    field('whitelist', 'Whitelist addresses (blank = off)', { style: 2, required: false, maxLength: 1000 }),
+    field('dailyLimit', 'Daily limit per token (blank = off)', { required: false, placeholder: '50' }),
+  ]),
+  'wallet-backup': () => modal('wallet-backup', 'Encrypted backup', [
+    field('password', 'Wallet password', { maxLength: 100 }),
+  ]),
+  'wallet-restore': () => modal('wallet-restore', 'Restore backup', [
+    field('backup', 'Encrypted backup JSON', { style: 2, maxLength: 2000 }),
+    field('password', 'Backup password', { maxLength: 100 }),
+  ]),
+  price: () => modal('price', 'BNB price alert', [
+    field('target', 'Target USD (blank = check now)', { required: false, placeholder: '900' }),
+  ]),
+  'schedule-add': () => modal('schedule-add', 'Schedule payment', [
+    field('token', 'Token: BNB or USDT', { placeholder: 'USDT' }),
+    field('to', 'Recipient address', { placeholder: '0x…' }),
+    field('amount', 'Amount', { placeholder: '10' }),
+    field('date', 'Date YYYY-MM-DD', { placeholder: '2026-12-25' }),
+  ]),
+  'schedule-execute': () => modal('schedule-execute', 'Execute scheduled payment', [
+    field('number', 'Schedule number', { placeholder: '1' }),
+    field('password', 'Wallet password', { maxLength: 100 }),
+  ]),
+  'wallet-import': () => modal('wallet-import', 'Import wallet', [
+    field('name', 'Wallet name', { required: false, placeholder: 'Imported' }),
+    field('key', 'Private key', { style: 2, maxLength: 100 }),
+    field('password', 'Set password (min 8, do not forget)', { maxLength: 100 }),
+  ]),
+  'wallet-send': () => modal('wallet-send', 'Send BNB or USDT', [
+    field('token', 'Token: BNB or USDT', { placeholder: 'USDT' }),
+    field('to', 'Recipient address', { placeholder: '0x…' }),
+    field('amount', 'Amount', { placeholder: '0.01' }),
+    field('password', 'Wallet password', { maxLength: 100 }),
+  ]),
+  'wallet-export': () => modal('wallet-export', 'Export private key', [
+    field('password', 'Wallet password', { maxLength: 100 }),
+  ]),
+  'wallet-delete': () => modal('wallet-delete', 'Delete wallet from bot', [
+    field('password', 'Wallet password', { maxLength: 100 }),
+  ]),
   'alerts-set': () => modal('alerts-set', 'Set order alerts', [
     field('webhook', 'Discord webhook URL (secret)', { style: 2, maxLength: 500 }),
     field('wallet', 'Wallet address these alerts belong to', { placeholder: '0x…' }),
@@ -180,7 +258,7 @@ export function routeButton(customId) {
   const id = String(customId || '').replace(/^veilpay:/, '');
   if (id === 'menu') return { action: 'show', section: 'menu' };
   if (SECTIONS[id]) return { action: 'show', section: id };
-  if (id === 'privacy' || id === 'wallet') return { action: 'run', command: id };
+  if (id === 'privacy') return { action: 'run', command: id };
   if (id.startsWith('modal:') && MODALS[id.slice(6)])
     return { action: 'modal', modal: id.slice(6) };
   if (id.startsWith('run:')) return { action: 'run', command: id.slice(4) };
@@ -199,4 +277,14 @@ export const COMMAND_SECTION = {
   'template-use': 'templates', 'template-delete': 'templates',
   'alerts-set': 'alerts', 'alerts-test': 'alerts',
   'alerts-status': 'alerts', 'alerts-off': 'alerts',
+  wallet: 'wallet', 'wallet-generate': 'wallet', 'wallet-import': 'wallet',
+  'wallet-balance': 'wallet', 'wallet-send': 'wallet',
+  'wallet-export': 'wallet', 'wallet-delete': 'wallet',
+  'wallet-list': 'wallet', 'wallet-switch': 'wallet',
+  'wallet-receive': 'wallet', 'wallet-history': 'wallet',
+  'wallet-batch': 'wallet', 'wallet-swap': 'wallet',
+  'wallet-settings': 'wallet', 'wallet-backup': 'wallet',
+  'wallet-restore': 'wallet', gas: 'wallet', price: 'wallet',
+  'schedule-add': 'wallet', 'schedule-list': 'wallet',
+  'schedule-execute': 'wallet',
 };

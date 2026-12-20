@@ -21,7 +21,13 @@ export function createStore(file){
   }
   function user(id){
     if(!data.users[id])data.users[id]={templates:{},orders:{},alerts:null};
-    return data.users[id];
+    const u=data.users[id];
+    if(!u.wallets)u.wallets=u.wallet?[u.wallet]:[];
+    if(u.activeWallet===undefined)u.activeWallet=0;
+    if(!u.history)u.history=[];
+    if(!u.schedules)u.schedules=[];
+    if(!u.settings)u.settings={whitelist:[],dailyLimit:null};
+    return u;
   }
   return {
     getUser:id=>structuredClone(user(id)),
@@ -41,6 +47,20 @@ export function createStore(file){
     },
     setAlerts(id,alerts){user(id).alerts=alerts;save();},
     getAlerts(id){return user(id).alerts||null;},
-    clearAlerts(id){user(id).alerts=null;save();}
+    clearAlerts(id){user(id).alerts=null;save();},
+    setWallet(id,wallet){const u=user(id);u.wallets.push(wallet);u.activeWallet=u.wallets.length-1;save();},
+    getWallet(id){const u=user(id);return u.wallets[u.activeWallet]||null;},
+    clearWallet(id){const u=user(id);u.wallets.splice(u.activeWallet,1);u.activeWallet=0;save();},
+    listWallets(id){return user(id).wallets;},
+    setActiveWallet(id,index){const u=user(id);if(!u.wallets[index])return false;u.activeWallet=index;save();return true;},
+    addHistory(id,item){const u=user(id);u.history.unshift(item);u.history=u.history.slice(0,50);save();},
+    listHistory(id){return user(id).history;},
+    getSettings(id){return user(id).settings;},
+    setSettings(id,settings){user(id).settings=settings;save();},
+    addSchedule(id,item){user(id).schedules.push(item);save();},
+    listSchedules(id){return user(id).schedules;},
+    deleteSchedule(id,index){const u=user(id);if(!u.schedules[index])return false;u.schedules.splice(index,1);save();return true;},
+    setPriceAlert(id,alert){user(id).priceAlert=alert;save();},
+    getPriceAlert(id){return user(id).priceAlert||null;}
   };
 }

@@ -11,7 +11,7 @@ import {createStore} from './store.js';
 import {
  commands,handlePay,handlePrivacy,handleWallet,handleTrack,handleStatus,
  handleTemplateSave,handleTemplateList,handleTemplateShow,handleTemplateUse,
- handleTemplateDelete,handleAlertsSet,handleAlertsTest,handleAlertsStatus,
+ handleTemplateDelete,handleAlertsSet,handleAlertsTest,handleAlertsStatus,handleWalletGenerate,handleWalletImport,handleWalletBalance,handleWalletExport,handleWalletDelete,handleWalletSend,
  handleAlertsOff
 } from './commands.js';
 import {
@@ -44,7 +44,7 @@ const TITLES={
  'template-show':'🗂️ Template','template-use':'🗂️ Template simulation',
  'template-delete':'🗂️ Template deleted','alerts-set':'🔔 Alerts set',
  'alerts-test':'🔔 Test alert','alerts-status':'🔔 Alert status',
- 'alerts-off':'🔔 Alerts off',privacy:'🛡️ Privacy',wallet:'👛 Wallet'
+ 'alerts-off':'🔔 Alerts off',privacy:'🛡️ Privacy',wallet:'👛 Wallet','wallet-generate':'👛 Wallet created','wallet-import':'👛 Wallet imported','wallet-balance':'👛 Balance','wallet-send':'👛 Sent','wallet-export':'👛 Export','wallet-delete':'👛 Deleted'
 };
 
 // One dispatcher for slash, button, and modal paths so behaviour and
@@ -54,6 +54,12 @@ async function runCommand(command,userId,opt={}){
     case 'pay': return handlePay(opt);
     case 'privacy': return handlePrivacy();
     case 'wallet': return handleWallet();
+    case 'wallet-generate': return handleWalletGenerate(store,userId,opt);
+    case 'wallet-import': return handleWalletImport(store,userId,opt);
+    case 'wallet-balance': return handleWalletBalance(store,userId);
+    case 'wallet-send': return handleWalletSend(store,userId,opt);
+    case 'wallet-export': return handleWalletExport(store,userId,opt);
+    case 'wallet-delete': return handleWalletDelete(store,userId,opt);
     case 'track': return handleTrack(store,userId,opt);
     case 'status': return handleStatus(store,userId,opt);
     case 'template-save': return handleTemplateSave(store,userId,opt);
@@ -71,7 +77,7 @@ async function runCommand(command,userId,opt={}){
 
 function resultPayload(command,result){
   const title=(TITLES[command]||'Veilpay')+(result.ok?'':' — check input');
-  return resultScreen(title,result.message,COMMAND_SECTION[command]);
+  return resultScreen(title,result.message,COMMAND_SECTION[command],result.image);
 }
 
 async function fail(interaction,context,e){
@@ -99,6 +105,10 @@ client.on('interactionCreate',async interaction=>{
         return interaction.reply({...mainMenu(),ephemeral:true});
       if(sub==='help')
         return interaction.reply({...sectionMenu('help'),ephemeral:true});
+      if(sub==='wallet')
+        return interaction.reply({...sectionMenu('wallet'),ephemeral:true});
+      if(MODALS[sub])
+        return interaction.showModal(MODALS[sub]());
       const opt={
         recipient:interaction.options.getString('recipient'),
         amount:interaction.options.getNumber('amount'),
@@ -110,7 +120,7 @@ client.on('interactionCreate',async interaction=>{
         recipients:interaction.options.getString('recipients'),
         cap:interaction.options.getNumber('cap')??100,
         webhook:interaction.options.getString('webhook'),
-        wallet:interaction.options.getString('wallet')
+        wallet:interaction.options.getString('wallet'),password:'',key:'',to:''
       };
       await interaction.deferReply({ephemeral:true});
       const result=await runCommand(sub,userId,opt);
@@ -143,10 +153,10 @@ client.on('interactionCreate',async interaction=>{
         return Number.isFinite(v)?v:null;
       };
       const opt={
-        recipient:get('recipient'),amount:num('amount'),
+        recipient:get('recipient'),amount:command==='wallet-send'?get('amount'):num('amount'),
         agent:get('agent')||'Agent',order:get('order'),tx:get('tx'),
         token:get('token'),name:get('name'),recipients:get('recipients'),
-        cap:num('cap')??100,webhook:get('webhook'),wallet:get('wallet')
+        cap:num('cap')??100,webhook:get('webhook'),wallet:get('wallet'),password:get('password'),key:get('key'),to:get('to'),name:get('name'),number:get('number'),total:get('total'),direction:get('direction'),whitelist:get('whitelist'),dailyLimit:get('dailyLimit'),backup:get('backup'),target:get('target'),date:get('date'),recipients:get('recipients')
       };
       if(command==='pay'&&opt.amount===null)
         opt.amount=NaN; // validateBatch reports it cleanly

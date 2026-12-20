@@ -31,10 +31,10 @@ test('equal split and percentage report',()=>{
 });
 import {handleWallet} from '../bot/commands.js';
 import {validateLinkedWallet,linkChallenge} from '../bot/wallet.js';
-test('discord wallet never asks private key',()=>{
+test('discord wallet simple buttons, hot wallet warning',()=>{
  const m=handleWallet().message;
- assert.ok(m.includes('Link existing wallet'));
- assert.ok(m.includes('Never paste a private key'));
+ assert.ok(m.includes('Generate = new wallet'));
+ assert.ok(m.includes('Hot wallet: keep small funds here'));
  assert.ok(linkChallenge('123','n').includes('123'));
  assert.equal(validateLinkedWallet({address:A,signature:'0x'+'a'.repeat(130)}),true);
  assert.equal(validateLinkedWallet({address:A,signature:'bad'}),false);

@@ -2,8 +2,11 @@
 
 Use Veilpay inside Discord: prepare private payroll batches, save batch
 templates, track order status, and get webhook alerts when an order
-completes. The bot never handles private keys or funds. Signing always
-happens in the operator's wallet in the Veilpay web app. Every reply is
+completes. Wallet tools are built in: generate/import/export, balance, send,
+batch pay, swap, QR receive, history, gas, whitelist + daily limit,
+encrypted backup/restore, price alert, scheduled pay, multi-wallet.
+Keys are stored only as AES-256-GCM ciphertext under your password.
+Hot wallet: keep small funds here. No referral links anywhere. Every reply is
 ephemeral, so payroll details stay out of public channels.
 
 ## Navigation
@@ -35,7 +38,9 @@ All commands live under `/veilpay`:
 | `alerts-status` | Show your alert configuration (webhook masked) |
 | `alerts-off` | Delete your webhook from the bot store |
 | `privacy` | What stays private, what can be disclosed |
-| `wallet` | Safe wallet linking options |
+| `wallet` | Wallet buttons: generate/import/balance/send/batch/swap/QR/history/settings/backup/price/schedule |
+| `wallet-balance` `wallet-list` `wallet-receive` `wallet-history` | Balance, wallets, QR, history |
+| `gas` `price` `schedule-list` | Gas tracker, price alert, schedules |
 
 Templates, tracked orders, and alert webhooks are stored per Discord
 user on the bot host. One user never sees another user's data. A
@@ -92,11 +97,26 @@ npm test
 
 ## Security rules
 
-- Never paste a private key or seed phrase in Discord. The bot has no
-  key import or export command on purpose.
-- The bot never custodies funds. Every deposit is signed in the
-  operator wallet in the web app.
+- Import/export only through the private modal, never in chat text.
+  Key is encrypted at rest (AES-256-GCM + scrypt password), never logged.
+- Hot wallet risk: anyone with your Discord account + password can
+  send. Keep small funds, use whitelist + daily limit, back up offline.
+- Password cannot be recovered.
 - Bot token and webhook URLs are secrets: environment or secret
   manager only, never chat, never git.
 - If a webhook URL leaks, delete it in Discord channel settings and
   run `alerts-set` again with a fresh one.
+
+## Automatic mode (no bot token)
+
+`npm run start:auto` runs the HTTP interactions endpoint
+(`interactions.js`) plus a public HTTPS tunnel and sets the Discord
+Interactions Endpoint URL automatically. Discord signs every
+interaction with the app Ed25519 key; the endpoint verifies with the
+public key and answers in the HTTP response, so no bot token is read
+or stored. Discord verifies the endpoint with a signed PING on save.
+Free tunnels expire after about 60 minutes; the supervisor reconnects
+and re-sets the new URL. For a permanent URL, host `interactions.js`
+on any HTTPS host and set that URL as the Interactions Endpoint URL.
+Gateway mode (`npm start`) remains available and needs the token in
+the host environment.

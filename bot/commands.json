@@ -164,7 +164,7 @@
         "options": [
           {
             "name": "webhook",
-            "description": "Discord webhook URL (secret, stored on bot host only)",
+            "description": "Discord webhook URL (secret)",
             "type": 3,
             "required": true
           },
@@ -198,7 +198,42 @@
       },
       {
         "name": "wallet",
-        "description": "Link or generate a treasury wallet safely",
+        "description": "Your bot wallet: buttons for everything",
+        "type": 1
+      },
+      {
+        "name": "wallet-balance",
+        "description": "Show BNB and USDT balance",
+        "type": 1
+      },
+      {
+        "name": "wallet-list",
+        "description": "List your wallets",
+        "type": 1
+      },
+      {
+        "name": "wallet-receive",
+        "description": "Receive address and QR",
+        "type": 1
+      },
+      {
+        "name": "wallet-history",
+        "description": "Recent transactions",
+        "type": 1
+      },
+      {
+        "name": "gas",
+        "description": "Gas and BNB price",
+        "type": 1
+      },
+      {
+        "name": "price",
+        "description": "BNB price alert",
+        "type": 1
+      },
+      {
+        "name": "schedule-list",
+        "description": "List scheduled payments",
         "type": 1
       }
     ]

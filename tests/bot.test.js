@@ -38,7 +38,7 @@ test('command tree has status, template, and alerts subcommands',()=>{
     'template-show','template-use','template-delete','alerts-set',
     'alerts-test','alerts-status','alerts-off','privacy','wallet'])
     assert.ok(subs.includes(s),s);
-  assert.ok(!subs.includes('import-key'),'bot never handles private keys');
+  for(const s of ['wallet-balance','wallet-list','wallet-receive','wallet-history','gas','price']) assert.ok(subs.includes(s),s);
 });
 
 test('pay prepares a validated batch',()=>{
@@ -178,4 +178,159 @@ test('command tree exposes menu and help entry points',()=>{
   const subs=commands[0].options.map(o=>o.name);
   assert.equal(subs[0],'menu');
   assert.ok(subs.includes('help'));
+});
+
+import {keccak256,addressFromKey,parseUnits,formatUnits} from '../bot/evm.js';
+import {handleWalletGenerate,handleWalletImport,handleWalletBalance,handleWalletExport,handleWalletSend,handleWalletDelete} from '../bot/wallet.js';
+import {handleInteraction} from '../bot/interactions.js';
+
+function rpcMock({bnb='0x0',usdt='0x0'}={}){
+  const calls=[];
+  const fn=async(url,opts={})=>{
+    const body=JSON.parse(opts.body);calls.push(body);
+    const result={
+      eth_getBalance:bnb,
+      eth_call:usdt,
+      eth_getTransactionCount:'0x0',
+      eth_gasPrice:'0x3b9aca00',
+      eth_estimateGas:'0x5208',
+      eth_sendRawTransaction:'0x'+'cd'.repeat(32)
+    }[body.method];
+    return {ok:true,json:async()=>({result})};
+  };
+  fn.calls=calls;return fn;
+}
+const KEY1='0x'+'0'.repeat(63)+'1';
+
+test('evm vectors: keccak empty, key 1 address, units',()=>{
+  assert.equal(keccak256(Buffer.alloc(0)).toString('hex'),
+    'c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470');
+  assert.equal(addressFromKey(1n),'0x7e5f4552091a69125d5dfcb7b8c2659029395bdf');
+  assert.equal(formatUnits(parseUnits('0.01')),'0.01');
+});
+
+test('wallet generate: encrypted store, fund-first message, export password gate',async()=>{
+  const store=createStore(null);
+  const r=await handleWalletGenerate(store,'u1',{password:'password123'},rpcMock());
+  assert.equal(r.ok,true);
+  assert.match(r.message,/New wallet, balance 0\. Fund it first/);
+  const saved=store.getWallet('u1');
+  assert.ok(saved.enc.data&&!JSON.stringify(saved).includes('password123'));
+  assert.throws(()=>handleWalletExport(store,'u1',{password:'wrong-password'}),/Wrong password/);
+  const exp=handleWalletExport(store,'u1',{password:'password123'});
+  assert.match(exp.message,/0x[0-9a-f]{64}/);
+  assert.equal((await handleWalletGenerate(store,'u1',{password:'password123'},rpcMock())).ok,true,'multi-wallet allowed');
+});
+
+test('wallet import detects balance, send USDT signs and broadcasts mock',async()=>{
+  const store=createStore(null);
+  const fetchFn=rpcMock({bnb:'0x'+(10n**16n).toString(16),usdt:'0x'+(5n*10n**18n).toString(16)});
+  const imp=await handleWalletImport(store,'u2',{key:KEY1,password:'password123'},fetchFn);
+  assert.equal(imp.address,'0x7e5f4552091a69125d5dfcb7b8c2659029395bdf');
+  assert.match(imp.message,/BNB: 0\.01/);assert.match(imp.message,/USDT: 5/);
+  const bal=await handleWalletBalance(store,'u2',fetchFn);
+  assert.match(bal.message,/USDT: 5/);
+  const sent=await handleWalletSend(store,'u2',
+    {token:'USDT',to:B,amount:'1.5',password:'password123'},fetchFn);
+  assert.equal(sent.ok,true);
+  assert.match(sent.message,/Sent 1\.5 USDT/);
+  const raw=fetchFn.calls.find(c=>c.method==='eth_sendRawTransaction');
+  assert.match(raw.params[0],/^0x[0-9a-f]+$/);
+  const poor=await handleWalletSend(store,'u2',
+    {token:'USDT',to:B,amount:'99',password:'password123'},fetchFn);
+  assert.equal(poor.ok,false);assert.match(poor.message,/Not enough USDT/);
+  assert.equal(handleWalletDelete(store,'u2',{password:'password123'}).ok,true);
+  assert.equal(store.getWallet('u2'),null);
+});
+
+test('wallet menu buttons and modals route',async()=>{
+  const screen=sectionMenu('wallet');
+  for(const label of ['Generate','Import','Balance','Send','Export','Delete'])
+    assert.ok(labelsOf(screen).includes(label),label);
+  assert.deepEqual(routeButton('veilpay:wallet'),{action:'show',section:'wallet'});
+  assert.deepEqual(routeButton('veilpay:run:wallet-balance'),{action:'run',command:'wallet-balance'});
+  assert.deepEqual(MODALS['wallet-send']().components.map(r=>r.components[0].custom_id),
+    ['token','to','amount','password']);
+  const store=createStore(null);
+  const res=await handleInteraction(store,{type:2,user:{id:'u3'},
+    data:{options:[{name:'wallet-generate'}]}});
+  assert.equal(res.type,9);
+});
+
+import {handleWalletList,handleWalletSwitch,handleWalletReceive,handleWalletHistory,handleGas,handleWalletSettings,handleWalletBackup,handleWalletRestore,handleWalletBatch,handleWalletSwap,handlePriceAlert,handleScheduleAdd,handleScheduleList,handleScheduleExecute} from '../bot/wallet.js';
+
+function fullMock(){
+  const calls=[];
+  const fn=async(url,opts={})=>{
+    if(String(url).includes('binance.com'))
+      return {ok:true,json:async()=>({price:'900.00'})};
+    const body=JSON.parse(opts.body);calls.push(body);
+    let result={
+      eth_getBalance:'0x'+(10n**18n).toString(16),
+      eth_getTransactionCount:'0x0',eth_gasPrice:'0x3b9aca00',
+      eth_estimateGas:'0x30d40',
+      eth_sendRawTransaction:'0x'+'ef'.repeat(32)
+    }[body.method];
+    if(body.method==='eth_call'){
+      result=body.params[0].data.startsWith('0xd06ca61f')
+        ?'0x'+'0'.repeat(64)+(900n*10n**18n).toString(16).padStart(64,'0')
+        :'0x'+(100n*10n**18n).toString(16).padStart(64,'0');
+    }
+    return {ok:true,json:async()=>({result})};
+  };
+  fn.calls=calls;return fn;
+}
+
+test('multi-wallet, QR receive, backup/restore, settings guard',async()=>{
+  const store=createStore(null),fetchFn=fullMock();
+  await handleWalletImport(store,'u',{key:KEY1,password:'password123',name:'Main'},fetchFn);
+  await handleWalletGenerate(store,'u',{password:'password123',name:'Second'},fetchFn);
+  assert.match(handleWalletList(store,'u').message,/Second/);
+  assert.equal(handleWalletSwitch(store,'u',{number:'1'}).ok,true);
+  const qr=handleWalletReceive(store,'u');
+  assert.match(qr.image,/qrserver/);assert.match(qr.message,/0x7e5f/);
+  const backup=handleWalletBackup(store,'u',{password:'password123'});
+  const json=backup.message.match(/\{.*\}/s)[0];
+  const store2=createStore(null);
+  assert.equal(handleWalletRestore(store2,'u',{backup:json,password:'password123'}).ok,true);
+  assert.equal(handleWalletSettings(store,'u',{whitelist:B,dailyLimit:'10'}).ok,true);
+  const blocked=await handleWalletSend(store,'u',{token:'USDT',to:A,amount:'1',password:'password123'},fetchFn);
+  assert.match(blocked.message,/whitelist/);
+  const over=await handleWalletSend(store,'u',{token:'USDT',to:B,amount:'11',password:'password123'},fetchFn);
+  assert.match(over.message,/Daily limit/);
+});
+
+test('batch pay, history, gas, price alert, schedule execute',async()=>{
+  const store=createStore(null),fetchFn=fullMock();
+  await handleWalletImport(store,'u',{key:KEY1,password:'password123'},fetchFn);
+  const batch=await handleWalletBatch(store,'u',{token:'USDT',total:'10',
+    recipients:`Agent One,${A},40; Agent Two,${B},60`,password:'password123'},fetchFn);
+  assert.equal(batch.ok,true);assert.match(batch.message,/Agent One: 4 USDT/);
+  assert.match(handleWalletHistory(store,'u').message,/send 6 USDT/);
+  assert.match((await handleGas(fetchFn)).message,/Gas: 1\.00 gwei/);
+  assert.match((await handlePriceAlert(store,'u',{target:'900'},fetchFn)).message,/Alert set/);
+  assert.match((await handlePriceAlert(store,'u',{},fetchFn)).message,/HIT/);
+  assert.equal(handleScheduleAdd(store,'u',{token:'USDT',to:B,amount:'1',date:'2020-01-01'}).ok,true);
+  assert.match(handleScheduleList(store,'u').message,/DUE/);
+  assert.equal((await handleScheduleExecute(store,'u',{number:'1',password:'password123'},fetchFn)).ok,true);
+  assert.match(handleScheduleList(store,'u').message,/No scheduled/);
+});
+
+test('swap BNB to USDT quotes and broadcasts mock',async()=>{
+  const store=createStore(null),fetchFn=fullMock();
+  await handleWalletImport(store,'u',{key:KEY1,password:'password123'},fetchFn);
+  const r=await handleWalletSwap(store,'u',{direction:'BNB>USDT',amount:'1',password:'password123'},fetchFn);
+  assert.equal(r.ok,true);assert.match(r.message,/→ ~900 USDT/);
+  const bad=await handleWalletSwap(store,'u',{direction:'BTC>USDT',amount:'1',password:'password123'},fetchFn);
+  assert.equal(bad.ok,false);
+});
+
+test('wallet menu has all tool buttons within Discord limits',()=>{
+  const screen=sectionMenu('wallet');
+  assert.ok(screen.components.length<=5);
+  assert.ok(screen.components.every(r=>r.components.length<=5));
+  for(const label of ['Generate','Import','Balance','Receive QR','Send','Batch pay','Swap','History','Wallets','Switch','Settings','Gas','Backup','Restore','Price alert','Schedule','Schedules','Execute','Export','Delete'])
+    assert.ok(labelsOf(screen).includes(label),label);
+  const subs=commands[0].options.map(o=>o.name);
+  assert.ok(subs.length<=25,'Discord subcommand limit');
 });

@@ -1,0 +1,219 @@
+// Veilpay Discord interactions endpoint (HTTP webhook mode).
+//
+// Why: the gateway login needs the raw bot token on the host. The
+// Secure Vault surrogate cannot be read back, so gateway mode cannot
+// run automatically. Discord's Interactions Endpoint URL mode needs
+// NO bot token to answer interactions: Discord POSTs each slash
+// command / button tap / modal submit to this HTTPS endpoint, signed
+// with the application's Ed25519 key. We verify the signature with
+// the public key (public information, safe to store) and answer in
+// the HTTP response itself. The bot token is only needed for REST
+// calls such as registering commands, which the Secure Vault
+// connector already does.
+//
+// Run: DISCORD_PUBLIC_KEY=<hex> node interactions.js
+// Then set the public HTTPS URL as Interactions Endpoint URL in the
+// Developer Portal (or PATCH /applications/@me). Discord verifies by
+// sending a signed PING (type 1); we must answer {type:1}.
+import {createServer} from 'node:http';
+import {createPublicKey,verify} from 'node:crypto';
+import {createStore} from './store.js';
+import {
+  handlePay,handlePrivacy,handleWallet,handleTrack,handleStatus,
+  handleTemplateSave,handleTemplateList,handleTemplateShow,handleTemplateUse,
+  handleTemplateDelete,handleAlertsSet,handleAlertsTest,handleAlertsStatus,handleWalletGenerate,handleWalletImport,handleWalletBalance,handleWalletExport,handleWalletDelete,handleWalletSend,handleWalletList,handleWalletSwitch,handleWalletReceive,handleWalletHistory,handleGas,handleWalletSettings,handleWalletBackup,handleWalletRestore,handleWalletBatch,handleWalletSwap,handlePriceAlert,handleScheduleAdd,handleScheduleList,handleScheduleExecute,
+  handleAlertsOff
+} from './commands.js';
+import {
+  mainMenu,sectionMenu,resultScreen,MODALS,routeButton,routeModal,
+  COMMAND_SECTION
+} from './menu.js';
+
+// Application public key (verify_key) for Veilpay. Public by design:
+// Discord publishes it so endpoints can verify signatures.
+export const DEFAULT_PUBLIC_KEY =
+  'b2c79f9f92f32aa9c67076503fab81c665be124907610f0f43897c7e07d725de';
+
+const EPHEMERAL = 64;
+
+// Raw 32-byte Ed25519 public key -> KeyObject via SPKI DER prefix.
+export function publicKeyFromHex(hex) {
+  const der = Buffer.concat([
+    Buffer.from('302a300506032b6570032100', 'hex'),
+    Buffer.from(hex, 'hex'),
+  ]);
+  return createPublicKey({key: der, format: 'der', type: 'spki'});
+}
+
+export function verifySignature(publicKeyHex, signatureHex, timestamp, rawBody) {
+  try {
+    return verify(
+      null,
+      Buffer.concat([Buffer.from(String(timestamp)), rawBody]),
+      publicKeyFromHex(publicKeyHex),
+      Buffer.from(signatureHex, 'hex'),
+    );
+  } catch {
+    return false;
+  }
+}
+
+const TITLES = {
+  pay:'💸 Payment prepared',status:'🔎 Order status',track:'🔎 Tracking order',
+  'template-save':'🗂️ Template saved','template-list':'🗂️ Your templates',
+  'template-show':'🗂️ Template','template-use':'🗂️ Template simulation',
+  'template-delete':'🗂️ Template deleted','alerts-set':'🔔 Alerts set',
+  'alerts-test':'🔔 Test alert','alerts-status':'🔔 Alert status',
+  'alerts-off':'🔔 Alerts off',privacy:'🛡️ Privacy',wallet:'👛 Wallet','wallet-generate':'👛 Wallet created','wallet-import':'👛 Wallet imported','wallet-balance':'👛 Balance','wallet-send':'👛 Sent','wallet-export':'👛 Export','wallet-delete':'👛 Deleted'
+};
+
+async function runCommand(store, command, userId, opt = {}) {
+  switch (command) {
+    case 'pay': return handlePay(opt);
+    case 'privacy': return handlePrivacy();
+    case 'wallet': return handleWallet();
+    case 'wallet-generate': return handleWalletGenerate(store,userId,opt);
+    case 'wallet-import': return handleWalletImport(store,userId,opt);
+    case 'wallet-balance': return handleWalletBalance(store,userId);
+    case 'wallet-send': return handleWalletSend(store,userId,opt);
+    case 'wallet-export': return handleWalletExport(store,userId,opt);
+    case 'wallet-delete': return handleWalletDelete(store,userId,opt);
+    case 'wallet-list': return handleWalletList(store,userId);
+    case 'wallet-switch': return handleWalletSwitch(store,userId,opt);
+    case 'wallet-receive': return handleWalletReceive(store,userId);
+    case 'wallet-history': return handleWalletHistory(store,userId);
+    case 'wallet-batch': return handleWalletBatch(store,userId,opt);
+    case 'wallet-swap': return handleWalletSwap(store,userId,opt);
+    case 'wallet-settings': return handleWalletSettings(store,userId,opt);
+    case 'wallet-backup': return handleWalletBackup(store,userId,opt);
+    case 'wallet-restore': return handleWalletRestore(store,userId,opt);
+    case 'gas': return handleGas();
+    case 'price': return handlePriceAlert(store,userId,opt);
+    case 'schedule-add': return handleScheduleAdd(store,userId,opt);
+    case 'schedule-list': return handleScheduleList(store,userId);
+    case 'schedule-execute': return handleScheduleExecute(store,userId,opt);
+    case 'track': return handleTrack(store, userId, opt);
+    case 'status': return handleStatus(store, userId, opt);
+    case 'template-save': return handleTemplateSave(store, userId, opt);
+    case 'template-list': return handleTemplateList(store, userId);
+    case 'template-show': return handleTemplateShow(store, userId, opt);
+    case 'template-use': return handleTemplateUse(store, userId, {...opt, token: opt.token || 'USDT'});
+    case 'template-delete': return handleTemplateDelete(store, userId, opt);
+    case 'alerts-set': return handleAlertsSet(store, userId, opt);
+    case 'alerts-test': return handleAlertsTest(store, userId);
+    case 'alerts-status': return handleAlertsStatus(store, userId);
+    case 'alerts-off': return handleAlertsOff(store, userId);
+    default: return {ok:false, message:'Unknown command.'};
+  }
+}
+
+function resultPayload(command, result) {
+  const title = (TITLES[command] || 'Veilpay') + (result.ok ? '' : ' — check input');
+  return resultScreen(title, result.message, COMMAND_SECTION[command], result.image);
+}
+
+// Interaction response types: 1 PONG, 4 message, 7 update message,
+// 9 modal. Flags 64 = ephemeral (only the tapper sees it).
+const pong = () => ({type: 1});
+const message = payload => ({type: 4, data: {...payload, flags: EPHEMERAL}});
+const update = payload => ({type: 7, data: payload});
+const modalResponse = data => ({type: 9, data});
+
+export async function handleInteraction(store, interaction) {
+  const userId = interaction.member?.user?.id || interaction.user?.id || 'unknown';
+
+  // PING: Discord endpoint verification.
+  if (interaction.type === 1) return pong();
+
+  // Slash command.
+  if (interaction.type === 2) {
+    const sub = interaction.data?.options?.[0];
+    const name = sub?.name;
+    if (name === 'menu') return message(mainMenu());
+    if (name === 'help') return message(sectionMenu('help'));
+    if (name === 'wallet') return message(sectionMenu('wallet'));
+    if (MODALS[name]) return modalResponse(MODALS[name]());
+    const opt = {};
+    for (const o of sub?.options || []) opt[o.name] = o.value;
+    opt.agent = opt.agent || 'Agent';
+    opt.cap = opt.cap ?? 100;
+    const result = await runCommand(store, name, userId, opt);
+    return message(resultPayload(name, result));
+  }
+
+  // Button tap: update the same ephemeral message in place.
+  if (interaction.type === 3) {
+    const {action, section, modal, command} =
+      routeButton(interaction.data?.custom_id);
+    if (action === 'modal') return modalResponse(MODALS[modal]());
+    if (action === 'show')
+      return update(section === 'menu' ? mainMenu() : sectionMenu(section));
+    const result = await runCommand(store, command, userId);
+    return update(resultPayload(command, result));
+  }
+
+  // Modal submit.
+  if (interaction.type === 5) {
+    const command = routeModal(interaction.data?.custom_id);
+    if (!command) return message(mainMenu());
+    const opt = {};
+    for (const row of interaction.data?.components || [])
+      for (const c of row.components || [])
+        opt[c.custom_id] = typeof c.value === 'string' ? c.value.trim() : c.value;
+    for (const k of command==='wallet-send'?['cap']:['amount','cap']) {
+      const v = parseFloat(opt[k]);
+      opt[k] = Number.isFinite(v) ? v : (k === 'cap' ? 100 : NaN);
+    }
+    opt.agent = opt.agent || 'Agent';
+    const result = await runCommand(store, command, userId, opt);
+    // Modal opened from a button carries the message: update it.
+    return interaction.message
+      ? update(resultPayload(command, result))
+      : message(resultPayload(command, result));
+  }
+
+  return message(resultScreen('⚠️ Unsupported', 'This interaction type is not handled yet.'));
+}
+
+export function createInteractionsServer({publicKeyHex, store}) {
+  return createServer((req, res) => {
+    const send = (code, obj) => {
+      res.writeHead(code, {'Content-Type': 'application/json'});
+      res.end(JSON.stringify(obj));
+    };
+    if (req.method === 'GET' && req.url === '/health')
+      return send(200, {ok: true, service: 'veilpay-interactions'});
+    if (req.method !== 'POST') return send(404, {error: 'not found'});
+    const chunks = [];
+    req.on('data', c => chunks.push(c));
+    req.on('end', async () => {
+      const raw = Buffer.concat(chunks);
+      const signature = req.headers['x-signature-ed25519'];
+      const timestamp = req.headers['x-signature-timestamp'];
+      if (!signature || !timestamp ||
+          !verifySignature(publicKeyHex, signature, timestamp, raw))
+        return send(401, {error: 'invalid request signature'});
+      let interaction;
+      try { interaction = JSON.parse(raw.toString('utf8')); }
+      catch { return send(400, {error: 'invalid json'}); }
+      try {
+        send(200, await handleInteraction(store, interaction));
+      } catch (e) {
+        // Never log option values: webhook URLs are secret.
+        console.error('Interaction failed:', interaction.type, e.message);
+        send(200, message(resultScreen('⚠️ Something failed', e.message)));
+      }
+    });
+  });
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const publicKeyHex = process.env.DISCORD_PUBLIC_KEY || DEFAULT_PUBLIC_KEY;
+  const port = Number(process.env.PORT || 8787);
+  const store = createStore(
+    process.env.VEILPAY_BOT_DATA ||
+    new URL('./data.json', import.meta.url).pathname);
+  createInteractionsServer({publicKeyHex, store})
+    .listen(port, '127.0.0.1', () =>
+      console.log(`Veilpay interactions endpoint on 127.0.0.1:${port} (no bot token needed)`));
+}
