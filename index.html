@@ -64,6 +64,7 @@ ul{line-height:1.9;color:var(--muted)}li b{color:var(--text)}
 <script src="https://cdn.jsdelivr.net/npm/typed.js@2.1.0"></script>
 <script type="module">
 import {validateBatch,batchTotal,privacyReport,budgetGuard,applyPercentages,equalSplit,percentageReport} from './payroll.js';
+import {createSession,preparePrivateSend,buildPrivateSendBody,pollOrder} from './hinkal.js';
 const $=id=>document.getElementById(id);
 let recipients=[{name:'Research Agent',address:'',amount:0,percent:40},{name:'Security Agent',address:'',amount:0,percent:60}];
 function render(){
@@ -99,11 +100,28 @@ $('connect').onclick=async()=>{
  $('connect').textContent=account.slice(0,6)+'…'+account.slice(-4);
  $('status').textContent='Wallet connected on BNB Chain.';
 };
-$('prepare').onclick=()=>{
+$('prepare').onclick=async()=>{
  const errors=validateBatch(recipients);
  if(errors.length){$('status').textContent='Fix the batch first: '+errors[0];return;}
- if(!account){$('status').textContent='Connect your wallet first. The mainnet deposit needs your signature.';return;}
- $('status').textContent='Batch ready. Mainnet private send starts only after you confirm the exact amount.';
+ if(!account){$('status').textContent='Connect your wallet first, then prepare again.';$('connect').click();return;}
+ const total=batchTotal(recipients);
+ const token=prompt('Token contract address on BNB Chain for this payment. Leave empty to use the batch total as the order amount reference.','');
+ if(!confirm(`Confirm private send of total ${total} to ${recipients.length} recipient(s) on BNB Chain mainnet? Your wallet will sign a Hinkal session. No funds move until you sign the deposit.`)){$('status').textContent='Cancelled. Nothing was sent.';return;}
+ try{
+  $('status').textContent='Step 1 of 3: authorizing Hinkal session in your wallet...';
+  const signMessage=async message=>{
+   const hex='0x'+[...new TextEncoder().encode(message)].map(b=>b.toString(16).padStart(2,'0')).join('');
+   return ethereum.request({method:'personal_sign',params:[hex,account]});};
+  const session=await createSession(fetch,account,signMessage);
+  $('status').textContent='Step 2 of 3: preparing private send order...';
+  const body=buildPrivateSendBody({sessionId:session.sessionId,nonce:crypto.randomUUID(),
+   tokenAddress:token||'0x0000000000000000000000000000000000000000',recipients});
+  const order=await preparePrivateSend(fetch,body,session.requestSignature||'');
+  $('status').textContent='Step 3 of 3: order prepared '+(order.orderId||'')+'. Review the deposit in your wallet to broadcast.';
+  if(order.serializedTx){$('status').textContent+=' Deposit transaction is ready for wallet broadcast.';}
+ }catch(e){
+  $('status').textContent='Hinkal step stopped: '+e.message+'. Batch is intact, no funds moved. Check wallet network is BNB Chain and try again.';
+ }
 };
 recipients=applyPercentages(recipients,Number($('cap').value||0));render();
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
