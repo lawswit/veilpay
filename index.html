@@ -40,8 +40,8 @@ ul{line-height:1.9;color:var(--muted)}li b{color:var(--text)}
 <div class="grid">
 <section class="card reveal"><h2>Private payroll batch</h2>
 <p class="muted">Add recipients. Validation, totals, and the privacy report update as you type.</p>
-<table><thead><tr><th>Agent</th><th>Address</th><th>Amount</th><th></th></tr></thead><tbody id="rows"></tbody></table>
-<p class="row"><button class="ghost" id="add">Add recipient</button>
+<table><thead><tr><th>Agent</th><th>Address</th><th>%</th><th>Amount</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+<p class="row"><button class="ghost" id="add">Add recipient</button><button class="ghost" id="equal">Equal % split</button>
 <label>Budget cap <input id="cap" type="number" value="1000" style="width:120px"></label></p>
 <p id="errors" class="err"></p>
 <p class="row"><button id="prepare">Prepare private send</button><span id="status" class="muted"></span></p>
@@ -63,23 +63,24 @@ ul{line-height:1.9;color:var(--muted)}li b{color:var(--text)}
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/typed.js@2.1.0"></script>
 <script type="module">
-import {validateBatch,batchTotal,privacyReport,budgetGuard} from './payroll.js';
+import {validateBatch,batchTotal,privacyReport,budgetGuard,applyPercentages,equalSplit,percentageReport} from './payroll.js';
 const $=id=>document.getElementById(id);
-let recipients=[{name:'Research Agent',address:'',amount:120},{name:'Security Agent',address:'',amount:180}];
+let recipients=[{name:'Research Agent',address:'',amount:0,percent:40},{name:'Security Agent',address:'',amount:0,percent:60}];
 function render(){
  $('rows').innerHTML=recipients.map((r,i)=>`<tr>
  <td><input data-i="${i}" data-k="name" value="${r.name}"></td>
  <td><input class="mono" data-i="${i}" data-k="address" placeholder="0x..." value="${r.address}"></td>
- <td><input type="number" data-i="${i}" data-k="amount" value="${r.amount}"></td>
+ <td><input type="number" data-i="${i}" data-k="percent" value="${r.percent}" style="width:80px"></td>
+ <td class="mono">${Number(r.amount).toLocaleString()}</td>
  <td><button class="ghost" data-del="${i}">Remove</button></td></tr>`).join('');
  document.querySelectorAll('#rows input').forEach(el=>el.addEventListener('input',()=>{
-  recipients[el.dataset.i][el.dataset.k]=el.dataset.k==='amount'?Number(el.value):el.value;update();}));
+  recipients[el.dataset.i][el.dataset.k]=el.dataset.k==='percent'?Number(el.value):el.value;recipients=applyPercentages(recipients,Number($('cap').value||0));render();}));
  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{recipients.splice(b.dataset.del,1);render();update();});
  update();
 }
 function update(){
  const errors=validateBatch(recipients);
- $('errors').textContent=errors.join(' · ');
+ $('errors').textContent=[...errors,percentageReport(recipients).message].join(' · ');
  $('total').textContent=batchTotal(recipients).toLocaleString();
  const g=budgetGuard(recipients,Number($('cap').value||0));
  $('budget').innerHTML=g.withinCap?`<span class="ok">Within budget cap.</span> Headroom ${g.headroom.toLocaleString()}.`:`<span class="err">Over budget cap by ${Math.abs(g.headroom).toLocaleString()}.</span>`;
@@ -87,8 +88,9 @@ function update(){
  $('privacy').innerHTML=p.staysPrivate.map(x=>`<li><b>Private:</b> ${x}</li>`).join('')
   +p.selectivelyDisclosable.map(x=>`<li><b>Selective:</b> ${x}</li>`).join('');
 }
-$('add').onclick=()=>{recipients.push({name:'Agent',address:'',amount:50});render();};
-$('cap').addEventListener('input',update);
+$('add').onclick=()=>{recipients.push({name:'Agent',address:'',amount:0,percent:0});recipients=equalSplit(recipients,Number($('cap').value||0));render();};
+$('equal').onclick=()=>{recipients=equalSplit(recipients,Number($('cap').value||0));render();};
+$('cap').addEventListener('input',()=>{recipients=applyPercentages(recipients,Number($('cap').value||0));render();});
 let account=null;
 $('connect').onclick=async()=>{
  if(!window.ethereum){$('status').textContent='No injected wallet found. Install a wallet to continue.';return;}
@@ -103,7 +105,7 @@ $('prepare').onclick=()=>{
  if(!account){$('status').textContent='Connect your wallet first. The mainnet deposit needs your signature.';return;}
  $('status').textContent='Batch ready. Mainnet private send starts only after you confirm the exact amount.';
 };
-render();
+recipients=applyPercentages(recipients,Number($('cap').value||0));render();
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 if(!reduced&&window.Lenis){const lenis=new Lenis({lerp:.08});const raf=t=>{lenis.raf(t);requestAnimationFrame(raf)};requestAnimationFrame(raf);}
 if(!reduced&&window.gsap){gsap.registerPlugin(ScrollTrigger);

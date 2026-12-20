@@ -25,3 +25,20 @@ export function budgetGuard(recipients,cap){
   const total=batchTotal(recipients);
   return {total,cap,withinCap:total<=cap,headroom:cap-total};
 }
+
+export function applyPercentages(recipients,cap){
+  const totalPct=recipients.reduce((s,r)=>s+Number(r.percent||0),0);
+  return recipients.map(r=>({...r,
+    amount:totalPct>0?Math.round((cap*Number(r.percent||0)/totalPct)*100)/100:0}));
+}
+export function equalSplit(recipients,cap){
+  if(!recipients.length)return [];
+  const pct=Math.round((100/recipients.length)*100)/100;
+  return applyPercentages(recipients.map(r=>({...r,percent:pct})),cap);
+}
+export function percentageReport(recipients){
+  const totalPct=recipients.reduce((s,r)=>s+Number(r.percent||0),0);
+  return {totalPct,valid:Math.abs(totalPct-100)<0.01,
+    message:Math.abs(totalPct-100)<0.01?'Percentages total 100%.':
+      `Percentages total ${totalPct}%. Amounts auto-normalize to the budget cap.`};
+}

@@ -18,3 +18,14 @@ test('discord privacy command and registration shape',()=>{
  assert.ok(handlePrivacy().message.includes('Private:'));
  assert.equal(commands[0].name,'veilpay');
 });
+import {applyPercentages,equalSplit,percentageReport} from '../src/lib/payroll.js';
+test('percentages auto-adjust to budget cap',()=>{
+ const r=applyPercentages([{name:'A',percent:40},{name:'B',percent:60}],1000);
+ assert.equal(r[0].amount,400);assert.equal(r[1].amount,600);
+ const n=applyPercentages([{name:'A',percent:1},{name:'B',percent:3}],100);
+ assert.equal(n[0].amount,25);assert.equal(n[1].amount,75);
+});
+test('equal split and percentage report',()=>{
+ const r=equalSplit([{name:'A'},{name:'B'},{name:'C'},{name:'D'}],200);
+ assert.equal(r[0].amount,50);assert.equal(percentageReport(r).valid,true);
+});
