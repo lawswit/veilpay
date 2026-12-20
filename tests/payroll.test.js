@@ -90,3 +90,21 @@ test('deposit amount decoded from prooflessDeposit calldata incl fee',()=>{
  assert.equal(decodeDepositAmount('0x1234'),null);
  assert.equal(decodeDepositAmount(null),null);
 });
+import {webhookStorageKey,loadWalletWebhook,saveWalletWebhook} from '../src/lib/features.js';
+test('discord webhook is per wallet, isolated and locked without wallet',()=>{
+ const store={m:new Map(),getItem(k){return this.m.get(k)||null;},
+  setItem(k,v){this.m.set(k,v);},removeItem(k){this.m.delete(k);}};
+ const hook='https://discord.com/api/webhooks/1/secret-a';
+ assert.equal(webhookStorageKey(A.toUpperCase().replace('0X','0x')),'veilpayWebhook:'+A);
+ saveWalletWebhook(store,A,hook);
+ assert.equal(loadWalletWebhook(store,A),hook);
+ assert.equal(loadWalletWebhook(store,B),''); // other wallet sees nothing
+ assert.equal(loadWalletWebhook(store,null),'');
+ assert.throws(()=>saveWalletWebhook(store,null,hook),/Connect the wallet/);
+ assert.throws(()=>saveWalletWebhook(store,B,'https://evil.example/x'),/Not a Discord/);
+ saveWalletWebhook(store,B,'https://discord.com/api/webhooks/2/secret-b');
+ assert.equal(loadWalletWebhook(store,A),hook); // A unchanged by B
+ saveWalletWebhook(store,A,''); // clear only A
+ assert.equal(loadWalletWebhook(store,A),'');
+ assert.equal(loadWalletWebhook(store,B),'https://discord.com/api/webhooks/2/secret-b');
+});

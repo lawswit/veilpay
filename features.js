@@ -95,6 +95,28 @@ export function validateDiscordWebhook(url){
   }catch{return false;}
 }
 
+// Discord alerts are bound to one wallet: the config lives under a
+// per-address key, only that connected wallet can load/edit it, and a
+// different wallet never sees another wallet's webhook.
+export function webhookStorageKey(address){
+  if(!/^0x[0-9a-fA-F]{40}$/.test(address||''))return null;
+  return 'veilpayWebhook:'+address.toLowerCase();
+}
+export function loadWalletWebhook(storage,address){
+  const key=webhookStorageKey(address);
+  if(!key)return '';
+  return storage.getItem(key)||'';
+}
+export function saveWalletWebhook(storage,address,url){
+  const key=webhookStorageKey(address);
+  if(!key)throw new Error('Connect the wallet that owns these alerts first');
+  const value=String(url||'').trim();
+  if(!value){storage.removeItem(key);return '';}
+  if(!validateDiscordWebhook(value))throw new Error('Not a Discord webhook URL');
+  storage.setItem(key,value);
+  return value;
+}
+
 const b64=buf=>btoa(String.fromCharCode(...new Uint8Array(buf)));
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function deriveKey(password,salt){
