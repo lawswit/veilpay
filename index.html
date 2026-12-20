@@ -110,6 +110,34 @@ let account=null;
 document.querySelectorAll('.tokenBtn').forEach(b=>{const paint=()=>{document.querySelectorAll('.tokenBtn').forEach(x=>x.style.borderColor=x.dataset.token===$('token').value?'var(--amber)':'var(--line)');};
  b.onclick=()=>{$('token').value=b.dataset.token;paint();};paint();});
 $('connect').title='Connect an injected wallet on BNB Chain';
+const TOKENS=[['BNB','native',18,1839],['USDT','0x55d398326f99059fF775485246999027B3197955',18,825],
+['USDC','0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d',18,3408],
+['WBNB','0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c',18,1839]];
+async function loadHoldings(){
+ if(!account)return;
+ $('holdings').textContent='Detecting holdings on BNB Chain...';
+ const rows=[];
+ for(const [symbol,addr,dec,icon] of TOKENS){
+  try{
+   let raw;
+   if(addr==='native'){raw=await ethereum.request({method:'eth_getBalance',params:[account,'latest']});}
+   else{const data='0x70a08231'+account.slice(2).padStart(64,'0');
+    raw=await ethereum.request({method:'eth_call',params:[{to:addr,data},'latest']});}
+   const amount=Number(BigInt(raw))/10**dec;
+   rows.push(`<span style="margin-right:18px"><img src="https://s2.coinmarketcap.com/static/img/coins/64x64/${icon}.png" width="20" height="20" style="vertical-align:-4px"> ${symbol} <b>${amount.toLocaleString(undefined,{maximumFractionDigits:6})}</b></span>`);
+  }catch(e){rows.push(symbol+' unavailable');}
+ }
+ $('holdings').innerHTML='<b>Your holdings:</b> '+rows.join('');
+}
+$('signProof').onclick=async()=>{
+ if(!account){$('signStatus').textContent='Connect Wallet first.';return;}
+ try{
+  const message=`Veilpay ownership proof\nWallet: ${account}\nChain: BNB Chain mainnet (56)\nTime: ${new Date().toISOString()}`;
+  const hex='0x'+[...new TextEncoder().encode(message)].map(b=>b.toString(16).padStart(2,'0')).join('');
+  const sig=await ethereum.request({method:'personal_sign',params:[hex,account]});
+  $('signStatus').textContent='Ownership proof signed: '+sig.slice(0,18)+'…'+sig.slice(-8)+' (no funds moved, no gas)';
+ }catch(e){$('signStatus').textContent='Signature cancelled or rejected. Nothing was sent.';}
+};
 $('connect').onclick=async()=>{
  if(!window.ethereum){$('status').textContent='No injected wallet found. Install a wallet to continue.';return;}
  const accounts=await ethereum.request({method:'eth_requestAccounts'});account=accounts[0];
