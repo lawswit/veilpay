@@ -28,3 +28,10 @@ Open index.html through any static server. Tests: npm test.
 Batch builder, validation, budget guard, privacy report, wallet connect, and
 Hinkal Private Send integration code are complete. The mainnet deposit step
 requires the operator wallet signature and funds.
+
+## Features
+- Percentage allocation: enter a budget cap and percentages, amounts auto-adjust and normalize.
+- Token selector for USDT, USDC, and WBNB on BNB Chain.
+- Discord bot with ephemeral slash commands: pay, privacy, wallet, import-key, export-key, status.
+- Wallet import and encrypted export live only in Discord, never on the website.
+- End-to-end prepare flow with amount confirmation and Hinkal session authorization.
