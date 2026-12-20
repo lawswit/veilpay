@@ -1,0 +1,1 @@
+{"dependencies":{"discord.js":"^14.16.3"},"description":"Veilpay Discord bot: private agent payroll order status, batch templates, and webhook alerts on BNB Chain.","engines":{"node":">=20"},"name":"veilpay-discord-bot","private":true,"scripts":{"start":"node index.js","test":"node --test ../tests/bot.test.js"},"type":"module","version":"1.0.0"}

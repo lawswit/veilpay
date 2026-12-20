@@ -32,6 +32,7 @@ requires the operator wallet signature and funds.
 ## Features
 - Percentage allocation: enter a budget cap and percentages, amounts auto-adjust and normalize.
 - Token selector for USDT, USDC, and WBNB on BNB Chain.
-- Discord bot with ephemeral slash commands: pay, privacy, wallet, import-key, export-key, status.
-- Wallet import and encrypted export live only in Discord, never on the website.
+- Discord bot with ephemeral slash commands: pay, order status and tracking,
+  batch templates, per-user webhook alerts, privacy, wallet. See bot/README.md.
+- The bot never handles private keys or funds; signing stays in the operator wallet.
 - End-to-end prepare flow with amount confirmation and Hinkal session authorization.

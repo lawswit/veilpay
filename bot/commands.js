@@ -1,4 +1,16 @@
+// Veilpay Discord slash commands and their handlers.
+// Handlers are pure-ish (store + fetch injected) so they can be tested
+// locally with mocks, without a Discord token. Replies are ephemeral in
+// index.js so payroll details stay out of public channels.
 import {validateBatch,batchTotal,privacyReport} from '../src/lib/payroll.js';
+import {validateDiscordWebhook} from '../src/lib/features.js';
+import {walletOptions,NEVER} from './wallet.js';
+import {parseTemplateRecipients,validateTemplate,templateToCsv,useTemplate,formatTemplate} from './templates.js';
+import {isOrderId,isTxHash,txStatus,formatOrder} from './orders.js';
+import {connectedMessage,orderAlertMessage,sendWebhook,maskWebhook,truncateAddress} from './alerts.js';
+
+const APP_URL='https://lawswit.github.io/veilpay/';
+
 export const commands=[
  {name:'veilpay',description:'Private agent payroll on BNB Chain',
   options:[
@@ -6,30 +18,160 @@ export const commands=[
     {name:'recipient',description:'Recipient wallet address',type:3,required:true},
     {name:'amount',description:'Amount to pay',type:10,required:true},
     {name:'agent',description:'Agent or contractor name',type:3,required:false}]},
+   {name:'status',description:'Check a private send order or deposit tx',type:1,options:[
+    {name:'order',description:'Order ID or deposit tx hash',type:3,required:true}]},
+   {name:'track',description:'Track an order so status and alerts work',type:1,options:[
+    {name:'order',description:'Order ID from Veilpay',type:3,required:true},
+    {name:'tx',description:'Deposit tx hash',type:3,required:false},
+    {name:'token',description:'Token symbol',type:3,required:false},
+    {name:'amount',description:'Batch amount',type:10,required:false}]},
+   {name:'template-save',description:'Save a batch template',type:1,options:[
+    {name:'name',description:'Template name',type:3,required:true},
+    {name:'recipients',description:'Name,0xAddress,percent; Name,0xAddress,percent',type:3,required:true}]},
+   {name:'template-list',description:'List your batch templates',type:1},
+   {name:'template-show',description:'Show one batch template',type:1,options:[
+    {name:'name',description:'Template name',type:3,required:true}]},
+   {name:'template-use',description:'Simulate a template at a budget cap',type:1,options:[
+    {name:'name',description:'Template name',type:3,required:true},
+    {name:'cap',description:'Budget cap',type:10,required:false},
+    {name:'token',description:'Token symbol',type:3,required:false}]},
+   {name:'template-delete',description:'Delete a batch template',type:1,options:[
+    {name:'name',description:'Template name',type:3,required:true}]},
+   {name:'alerts-set',description:'Save your Discord webhook for order alerts',type:1,options:[
+    {name:'webhook',description:'Discord webhook URL (secret, stored on bot host only)',type:3,required:true},
+    {name:'wallet',description:'Wallet address these alerts belong to',type:3,required:true}]},
+   {name:'alerts-test',description:'Send a test alert to your webhook',type:1},
+   {name:'alerts-status',description:'Show your alert configuration',type:1},
+   {name:'alerts-off',description:'Remove your alert webhook',type:1},
    {name:'privacy',description:'Show what stays private',type:1},
-   {name:'wallet',description:'Link or generate a treasury wallet safely',type:1},
-   {name:'import-key',description:'Import wallet via private modal',type:1},
-   {name:'export-key',description:'Export encrypted keystore ephemerally',type:1},
-   {name:'status',description:'Check a private send order',type:1,options:[
-    {name:'order',description:'Order ID',type:3,required:true}]}]}];
+   {name:'wallet',description:'Link or generate a treasury wallet safely',type:1}
+  ]}];
+
 export function handlePay({recipient,amount,agent='Agent'}){
  const batch=[{name:agent,address:recipient,amount}];
  const errors=validateBatch(batch);
  if(errors.length)return {ok:false,message:errors.join('\n')};
  return {ok:true,batch,total:batchTotal(batch),
-  message:`Private payroll prepared for ${agent}. Total ${batchTotal(batch)}. Open Veilpay to sign the BNB Chain deposit with your wallet. No keys are handled by this bot.`};
+  message:`Private payroll prepared for ${agent}. Total ${batchTotal(batch)}. Open Veilpay to sign the BNB Chain deposit with your wallet: ${APP_URL}\nNo keys are handled by this bot.`};
 }
+
 export function handlePrivacy(){
  const p=privacyReport([]);
- return {ok:true,message:'Private: '+p.staysPrivate.join(', ')+'.\nSelective disclosure: '+p.selectivelyDisclosable.join(', ')+'.'};
+ return {ok:true,message:'Private: '+p.staysPrivate.join(', ')+
+  '.\nSelective disclosure: '+p.selectivelyDisclosable.join(', ')+
+  '.\nPublic on-chain: '+p.publicOnChain.join(', ')+'.'};
 }
-import {walletOptions,NEVER} from './wallet.js';
+
 export function handleWallet(){
  return {ok:true,message:walletOptions().map(o=>`${o.label}: ${o.detail}`).join('\n')+'\n'+NEVER.join('\n')};
 }
-export function handleImportKey(){
- return {ok:true,message:'Open the private modal to import. Keys are encrypted locally with your passphrase and never posted in channel. Never paste a private key in a public channel or DM to another user.'};
+
+export function handleTrack(store,userId,{order,tx='',token='',amount=null}){
+ if(!isOrderId(order))return {ok:false,message:'Order ID must be the UUID shown in Veilpay.'};
+ if(tx&&!isTxHash(tx))return {ok:false,message:'Tx must be a 0x transaction hash.'};
+ const record={orderId:order,txHash:tx||null,token:token||null,amount,
+  status:'submitted',notified:false,createdAt:new Date().toISOString()};
+ store.saveOrder(userId,record);
+ return {ok:true,order:record,message:'Tracking order.\n'+formatOrder(record)};
 }
-export function handleExportKey(){
- return {ok:true,message:'Export creates an encrypted keystore file delivered ephemerally. Keep passphrase separate from file.'};
+
+export async function handleStatus(store,userId,{order},fetchFn=fetch){
+ const value=String(order||'').trim();
+ let record=isOrderId(value)?store.getOrder(userId,value):null;
+ const txHash=isTxHash(value)?value:record?.txHash;
+ if(!record&&!txHash){
+  return {ok:false,message:'Order not tracked yet. Run /veilpay track first, or pass the deposit tx hash.'};
+ }
+ if(txHash){
+  const chain=await txStatus(fetchFn,txHash);
+  if(record){
+   record=store.updateOrder(userId,record.orderId,
+    {status:chain.status,blockNumber:chain.blockNumber});
+   await maybeAlert(store,userId,record,fetchFn);
+  }else{
+   record={orderId:'(deposit tx)',txHash,status:chain.status,blockNumber:chain.blockNumber};
+  }
+ }
+ return {ok:true,order:record,message:formatOrder(record)};
+}
+
+async function maybeAlert(store,userId,order,fetchFn){
+ if(!['completed','failed'].includes(order.status)||order.notified)return false;
+ const alerts=store.getAlerts(userId);
+ if(!alerts?.webhook)return false;
+ await sendWebhook(fetchFn,alerts.webhook,orderAlertMessage(order));
+ store.updateOrder(userId,order.orderId,{notified:true});
+ return true;
+}
+
+export function handleTemplateSave(store,userId,{name,recipients}){
+ let parsed;
+ try{parsed=parseTemplateRecipients(recipients);}
+ catch(e){return {ok:false,message:e.message};}
+ const errors=validateTemplate(parsed);
+ if(errors.length)return {ok:false,message:errors.join('\n')};
+ const template={recipients:parsed,savedAt:new Date().toISOString()};
+ store.saveTemplate(userId,name,template);
+ return {ok:true,template,message:'Saved.\n'+formatTemplate(name,template)};
+}
+
+export function handleTemplateList(store,userId){
+ const names=store.listTemplates(userId);
+ return {ok:true,message:names.length?
+  'Your templates:\n'+names.map(n=>`- ${n}`).join('\n'):
+  'No templates yet. Save one with /veilpay template-save.'};
+}
+
+export function handleTemplateShow(store,userId,{name}){
+ const template=store.getTemplate(userId,name);
+ if(!template)return {ok:false,message:`Template "${name}" not found.`};
+ return {ok:true,template,message:formatTemplate(name,template)+
+  '\nCSV:\n```csv\n'+templateToCsv(template.recipients)+'\n```'};
+}
+
+export function handleTemplateUse(store,userId,{name,cap=100,token='USDT'}){
+ const template=store.getTemplate(userId,name);
+ if(!template)return {ok:false,message:`Template "${name}" not found.`};
+ const {recipients,total,simulation}=useTemplate(template,{cap,token});
+ const lines=recipients.map(r=>`- ${r.name}: ${r.amount} ${token}`);
+ const warnings=simulation.warnings.length?
+  '\nWarnings: '+simulation.warnings.join('; '):'';
+ return {ok:simulation.ok,recipients,total,
+  message:`Template "${name}" at cap ${cap} ${token}, total ${total} ${token}:\n`+
+   lines.join('\n')+warnings+
+   `\nOpen Veilpay to sign the deposit with your wallet: ${APP_URL}`};
+}
+
+export function handleTemplateDelete(store,userId,{name}){
+ const existed=store.deleteTemplate(userId,name);
+ return {ok:existed,message:existed?`Deleted template "${name}".`:
+  `Template "${name}" not found.`};
+}
+
+export async function handleAlertsSet(store,userId,{webhook,wallet},fetchFn=fetch){
+ if(!validateDiscordWebhook(webhook))
+  return {ok:false,message:'Not a Discord webhook URL. Create one in channel settings, integrations, webhooks.'};
+ if(!truncateAddress(wallet))
+  return {ok:false,message:'Wallet must be a 0x address. Alerts are bound to that wallet.'};
+ store.setAlerts(userId,{webhook,wallet:wallet.toLowerCase()});
+ await sendWebhook(fetchFn,webhook,connectedMessage(wallet));
+ return {ok:true,message:`Alerts saved for ${truncateAddress(wallet)} and a test message was sent. Webhook: ${maskWebhook(webhook)}`};
+}
+
+export async function handleAlertsTest(store,userId,fetchFn=fetch){
+ const alerts=store.getAlerts(userId);
+ if(!alerts?.webhook)return {ok:false,message:'No alerts saved. Run /veilpay alerts-set first.'};
+ await sendWebhook(fetchFn,alerts.webhook,connectedMessage(alerts.wallet));
+ return {ok:true,message:'Test alert sent.'};
+}
+
+export function handleAlertsStatus(store,userId){
+ const alerts=store.getAlerts(userId);
+ if(!alerts?.webhook)return {ok:true,message:'No alerts saved for you.'};
+ return {ok:true,message:`Alerts on for ${truncateAddress(alerts.wallet)}. Webhook: ${maskWebhook(alerts.webhook)}`};
+}
+
+export function handleAlertsOff(store,userId){
+ store.clearAlerts(userId);
+ return {ok:true,message:'Alerts removed. Your webhook was deleted from the bot store.'};
 }
