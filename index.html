@@ -144,16 +144,28 @@ const HINKAL_API='https://api.hinkal.io';
 const BNB_CHAIN_ID=56;
 function buildPrivateSendBody({sessionId,nonce,tokenAddress,recipients}){
   return {sessionId,nonce,chainId:BNB_CHAIN_ID,tokenAddress,
-    recipients:recipients.map(r=>({address:r.address,amount:String(r.amount)}))};
+    recipients:recipients.map(r=>({address:r.address,amount:String(BigInt(Math.round(Number(r.amount)*1e6))*10n**12n)}))};
 }
 async function createSession(fetchFn,walletAddress,signMessage){
-  const nonce=crypto.randomUUID();
-  const signature=await signMessage(`Authorize Hinkal session\nSession ID: ${nonce}`);
-  const res=await fetchFn(`${HINKAL_API}/create-session`,{method:'POST',
-    headers:{'content-type':'application/json'},
-    body:JSON.stringify({address:walletAddress,nonce,signature})});
-  if(!res.ok)throw new Error(`Hinkal session HTTP ${res.status}`);
-  return res.json();
+ const secp=await import('https://esm.sh/@noble/curves@1/secp256k1');
+ const privateKey=crypto.getRandomValues(new Uint8Array(32));
+ const clientPublicKey=[...secp.secp256k1.getPublicKey(privateKey,true)].map(b=>b.toString(16).padStart(2,'0')).join('');
+ const sessionId=crypto.randomUUID();
+ const message='Authorize Hinkal session\nSession ID: '+sessionId+'\nPublic Key: '+clientPublicKey+'\nThis signature can also be used to submit transactions.';
+ const signature=await signMessage(message);
+ const body={signature,address:walletAddress,sessionId,clientPublicKey,nonce:crypto.randomUUID(),useEIP712:false};
+ const payload=JSON.stringify(body);
+ const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(payload)));
+ const requestSignature=[...secp.secp256k1.sign(hash,privateKey).toCompactRawBytes()].map(b=>b.toString(16).padStart(2,'0')).join('');
+ const res=await fetchFn(HINKAL_API+'/create-session',{method:'POST',
+  headers:{'content-type':'application/json','x-hinkal-request-signature':requestSignature},body:payload});
+ if(!res.ok)throw new Error('Hinkal session HTTP '+res.status+' '+(await res.text()).slice(0,160));
+ const data=await res.json();
+ return {...data,sessionId,privateKey,secp};
+}
+async function hinkalSign(session,binding,payload){
+ const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(binding+'\n'+payload)));
+ return [...session.secp.secp256k1.sign(hash,session.privateKey).toCompactRawBytes()].map(b=>b.toString(16).padStart(2,'0')).join('');
 }
 async function preparePrivateSend(fetchFn,body,requestSignature){
   const res=await fetchFn(`${HINKAL_API}/private-send`,{method:'POST',
@@ -252,7 +264,7 @@ $('signProof').onclick=async()=>{
   const hex='0x'+[...new TextEncoder().encode(message)].map(b=>b.toString(16).padStart(2,'0')).join('');
   const provider=window.ethereum||wcProvider;
   const sig=await provider.request({method:'personal_sign',params:[hex,account]});
-  toast('Ownership proof signed','ok');$('signStatus').textContent='Ownership proof signed: '+sig.slice(0,18)+'…'+sig.slice(-8)+' (no funds moved, no gas)';
+  toast('Ownership proof signed','ok');$('signProof').style.display='none';$('signReason').style.display='none';$('signStatus').textContent='Ownership proof signed: '+sig.slice(0,18)+'…'+sig.slice(-8)+' (no funds moved, no gas)';
  }catch(e){$('signStatus').textContent='Signature cancelled or rejected. Nothing was sent.';}
 };
 $('connect').onclick=async()=>{
@@ -304,7 +316,7 @@ $('prepare').onclick=async()=>{
   $('status').textContent='Step 2 of 3: preparing private send order...';
   const body=buildPrivateSendBody({sessionId:session.sessionId,nonce:crypto.randomUUID(),
    tokenAddress:token,recipients});
-  const order=await preparePrivateSend(fetch,body,session.requestSignature||'');
+  body.timestamp=Date.now();const order=await preparePrivateSend(fetch,body,await hinkalSign(session,'POST /private-send',JSON.stringify(body)));
   $('status').textContent='Step 3 of 3: order prepared '+(order.orderId||'')+'. Review the deposit in your wallet to broadcast.';
   if(order.serializedTx){$('status').textContent+=' Deposit transaction is ready for wallet broadcast.';}
  }catch(e){
