@@ -39,3 +39,16 @@ test('discord wallet never asks private key',()=>{
  assert.equal(validateLinkedWallet({address:A,signature:'0x'+'a'.repeat(130)}),true);
  assert.equal(validateLinkedWallet({address:A,signature:'bad'}),false);
 });
+import {normalizePrivateKey,exportEncryptedKey,importEncryptedKey,maskKey} from '../src/lib/keystore.js';
+test('private key import normalize and mask',()=>{
+ assert.equal(normalizePrivateKey('A'.repeat(64)),'0x'+'a'.repeat(64));
+ assert.throws(()=>normalizePrivateKey('xyz'));
+ assert.ok(maskKey('b'.repeat(64)).includes('…'));
+});
+test('encrypted export and import roundtrip',async()=>{
+ const key='0x'+'c'.repeat(64);
+ const json=await exportEncryptedKey(key,'correct horse battery');
+ assert.ok(!json.includes('c'.repeat(64)));
+ assert.equal(await importEncryptedKey(json,'correct horse battery'),key);
+ await assert.rejects(()=>importEncryptedKey(json,'wrong passphrase'));
+});
