@@ -22,6 +22,10 @@ export const commands=[
     {name:'recipient',description:'Recipient wallet address',type:3,required:true},
     {name:'amount',description:'Amount to pay',type:10,required:true},
     {name:'agent',description:'Agent or contractor name',type:3,required:false}]},
+   {name:'pay-history',description:'Your payment history with BscScan links',type:1},
+   {name:'pay-tx',description:'Attach a tx hash to a prepared payment',type:1,options:[
+    {name:'number',description:'Payment number from pay-history',type:4,required:true},
+    {name:'tx',description:'Deposit tx hash',type:3,required:true}]},
    {name:'status',description:'Check a private send order or deposit tx',type:1,options:[
     {name:'order',description:'Order ID or deposit tx hash',type:3,required:true}]},
    {name:'track',description:'Track an order so status and alerts work',type:1,options:[
@@ -58,15 +62,51 @@ export const commands=[
    {name:'schedule-list',description:'List scheduled payments',type:1}
   ]}];
 
-export function handlePay({recipient,amount,agent='Agent',token='USDT'}){
+export function handlePay(store,userId,opt){
+ // Back-compat: handlePay({recipient,...}) without store.
+ if(opt===undefined){opt=store;store=null;userId=null;}
+ const {recipient,amount,agent='Agent',token='USDT'}=opt||{};
  const symbol=String(token||'USDT').trim().toUpperCase();
  if(!['BNB','USDT'].includes(symbol))
   return {ok:false,message:'Token must be BNB or USDT.'};
  const batch=[{name:agent,address:recipient,amount}];
  const errors=validateBatch(batch);
  if(errors.length)return {ok:false,message:errors.join('\n')};
- return {ok:true,batch,total:batchTotal(batch),token:symbol,
-  message:`Private payroll prepared for ${agent}. Total ${batchTotal(batch)} ${symbol}. Open Veilpay to sign the BNB Chain deposit with your wallet: ${APP_URL}\nNo keys are handled by this bot.`};
+ let number=null;
+ if(store&&userId&&store.addPayment){
+  store.addPayment(userId,{token:symbol,amount:batchTotal(batch),to:recipient,
+   agent,status:'prepared',txHash:null,at:new Date().toISOString()});
+  number=1; // newest first
+ }
+ return {ok:true,batch,total:batchTotal(batch),token:symbol,number,
+  message:`Private payment prepared for ${agent}. Total ${batchTotal(batch)} ${symbol}.`+
+   (number?` Saved to History as payment #${number}.`:'')+
+   `\nNext: sign the deposit in the Veilpay app: ${APP_URL}`+
+   `\nAfter signing, tap Pay → Add tx hash so it moves from prepared to submitted/completed with a BscScan link. It will not stay stuck as prepared.`};
+}
+
+const bscLink=hash=>`[View on BscScan](https://bscscan.com/tx/${hash})`;
+export function handlePayHistory(store,userId){
+ const list=store.listPayments?store.listPayments(userId):[];
+ if(!list.length)
+  return {ok:true,message:'No payments yet. Tap Pay → New payment.'};
+ return {ok:true,message:list.slice(0,10).map((p,i)=>
+  `#${i+1} ${p.at?.slice(0,10)||''} ${p.amount} ${p.token} → ${p.agent||'Agent'} · ${p.status}`+
+  (p.txHash?` · ${bscLink(p.txHash)}`:' · no tx yet (Pay → Add tx hash)')
+ ).join('\n')};
+}
+export async function handlePayAttachTx(store,userId,{number,tx},fetchFn=fetch){
+ const index=parseInt(number,10)-1;
+ const list=store.listPayments?store.listPayments(userId):[];
+ if(!list[index])return {ok:false,message:'Payment number not found. Check Pay → History.'};
+ const hash=String(tx||'').trim();
+ if(!isTxHash(hash))return {ok:false,message:'Tx must be a 0x transaction hash (66 characters).'};
+ let status='submitted',blockNumber=null;
+ try{const chain=await txStatus(fetchFn,hash);status=chain.status;blockNumber=chain.blockNumber;}
+ catch{}
+ const p=store.updatePayment(userId,index,{txHash:hash,status,blockNumber});
+ return {ok:true,payment:p,
+  message:`Payment #${index+1} updated: ${p.amount} ${p.token} → ${p.agent||'Agent'} · ${status}\nTx: ${bscLink(hash)}`};
 }
 
 export function handlePrivacy(){

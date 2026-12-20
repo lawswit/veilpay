@@ -222,7 +222,7 @@ export function handleWalletHistory(store,userId){
  const list=store.listHistory(userId);
  if(!list.length)return {ok:true,message:'No transactions yet.'};
  return {ok:true,message:list.slice(0,10).map(h=>
-  `${h.at?.slice(0,10)} ${h.type} ${h.amount} ${h.token} → https://bscscan.com/tx/${h.hash}`).join('\n')};
+  `${h.at?.slice(0,10)} ${h.type} ${h.amount} ${h.token} → [View on BscScan](https://bscscan.com/tx/${h.hash})`).join('\n')};
 }
 export async function handleGas(fetchFn=fetch){
  const [gas,price]=await Promise.all([

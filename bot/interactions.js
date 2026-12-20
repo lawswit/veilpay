@@ -19,7 +19,7 @@ import {createServer} from 'node:http';
 import {createPublicKey,verify} from 'node:crypto';
 import {createStore} from './store.js';
 import {
-  handlePay,handlePrivacy,handleWallet,handleTrack,handleStatus,
+  handlePay,handlePayHistory,handlePayAttachTx,handlePrivacy,handleWallet,handleTrack,handleStatus,
   handleTemplateSave,handleTemplateList,handleTemplateShow,handleTemplateUse,
   handleTemplateDelete,handleAlertsSet,handleAlertsTest,handleAlertsStatus,handleWalletGenerate,handleWalletImport,handleWalletBalance,handleWalletExport,handleWalletDelete,handleWalletSend,handleWalletList,handleWalletSwitch,handleWalletReceive,handleWalletHistory,handleGas,handleWalletSettings,handleWalletBackup,handleWalletRestore,handleWalletBatch,handleWalletSwap,handlePriceAlert,handleScheduleAdd,handleScheduleList,handleScheduleExecute,
   handleAlertsOff
@@ -59,7 +59,7 @@ export function verifySignature(publicKeyHex, signatureHex, timestamp, rawBody) 
 }
 
 const TITLES = {
-  pay:'💸 Payment prepared',status:'🔎 Order status',track:'🔎 Tracking order',
+  pay:'💸 Payment prepared','pay-history':'🧾 Payment history','pay-tx':'🧾 Payment updated',status:'🔎 Order status',track:'🔎 Tracking order',
   'template-save':'🗂️ Template saved','template-list':'🗂️ Your templates',
   'template-show':'🗂️ Template','template-use':'🗂️ Template simulation',
   'template-delete':'🗂️ Template deleted','alerts-set':'🔔 Alerts set',
@@ -69,7 +69,9 @@ const TITLES = {
 
 async function runCommand(store, command, userId, opt = {}) {
   switch (command) {
-    case 'pay': return handlePay(opt);
+    case 'pay': return handlePay(store,userId,opt);
+    case 'pay-history': return handlePayHistory(store,userId);
+    case 'pay-tx': return handlePayAttachTx(store,userId,opt);
     case 'privacy': return handlePrivacy();
     case 'wallet': return handleWallet();
     case 'wallet-generate': return handleWalletGenerate(store,userId,opt);
@@ -121,7 +123,7 @@ const modalResponse = data => ({type: 9, data});
 // Discord requires an ack within 3s. Slow commands (RPC, webhook,
 // price) defer first, then edit the original message through the
 // interaction webhook (interaction token, no bot token needed).
-const SLOW = new Set(['status','alerts-set','alerts-test','wallet-generate',
+const SLOW = new Set(['status','pay-tx','alerts-set','alerts-test','wallet-generate',
   'wallet-import','wallet-balance','wallet-send','wallet-history',
   'wallet-batch','wallet-swap','gas','price','schedule-execute']);
 export const isSlow = c => SLOW.has(c);

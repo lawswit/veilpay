@@ -50,7 +50,8 @@ const SECTIONS = {
       'the deposit in your wallet in the Veilpay app.\n\n' +
       'For a multi-recipient batch, save a template first or use the app.',
     components: [
-      row(btn('modal:pay', 'New payment', 3), linkBtn('Open Veilpay ↗', APP_URL)),
+      row(btn('modal:pay', 'New payment', 3), btn('run:pay-history', 'History', 1)),
+      row(btn('modal:pay-tx', 'Add tx hash', 2), linkBtn('Open Veilpay ↗', APP_URL)),
       backRow(),
     ],
   }),
@@ -162,6 +163,10 @@ export const MODALS = {
     field('amount', 'Amount', { placeholder: '10' }),
     field('agent', 'Agent or contractor name', { required: false, placeholder: 'Research Agent' }),
   ]),
+  'pay-tx': () => modal('pay-tx', 'Add tx hash to payment', [
+    field('number', 'Payment number (see History)', { placeholder: '1' }),
+    field('tx', 'Deposit tx hash', { placeholder: '0x…' }),
+  ]),
   status: () => modal('status', 'Check order status', [
     field('order', 'Order ID or deposit tx hash', { placeholder: 'UUID or 0x…' }),
   ]),
@@ -263,7 +268,7 @@ export function routeModal(customId) {
 
 // Which section a finished command returns to.
 export const COMMAND_SECTION = {
-  pay: 'pay', status: 'status', track: 'status',
+  pay: 'pay', 'pay-history': 'pay', 'pay-tx': 'pay', status: 'status', track: 'status',
   'template-save': 'templates', 'template-list': 'templates',
   'template-use': 'templates', 'template-delete': 'templates',
   'alerts-set': 'alerts', 'alerts-test': 'alerts',

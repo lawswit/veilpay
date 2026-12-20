@@ -31,6 +31,8 @@ All commands live under `/veilpay`:
 | `menu` | Open the button menu (recommended) |
 | `help` | How to use the bot |
 | `pay token recipient amount agent` | Prepare a one-recipient private payroll batch; token choice BNB or USDT |
+| `pay-history` | Payment history; tx hashes link to BscScan |
+| `pay-tx number tx` | Attach tx hash: prepared → submitted/completed |
 | `track order tx token amount` | Track an order from the web app so status and alerts work |
 | `status order` | Order status by order ID, or deposit status by tx hash (checked on BNB Chain) |
 | `template-save name recipients` | Save a batch template: `Name,0xAddress,percent; Name,0xAddress,percent` |

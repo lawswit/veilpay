@@ -9,7 +9,7 @@
 import {Client,GatewayIntentBits,REST,Routes} from 'discord.js';
 import {createStore} from './store.js';
 import {
- commands,handlePay,handlePrivacy,handleWallet,handleTrack,handleStatus,
+ commands,handlePay,handlePayHistory,handlePayAttachTx,handlePrivacy,handleWallet,handleTrack,handleStatus,
  handleTemplateSave,handleTemplateList,handleTemplateShow,handleTemplateUse,
  handleTemplateDelete,handleAlertsSet,handleAlertsTest,handleAlertsStatus,handleWalletGenerate,handleWalletImport,handleWalletBalance,handleWalletExport,handleWalletDelete,handleWalletSend,
  handleAlertsOff
@@ -39,7 +39,7 @@ console.log('Slash commands registered'+(guildId?' for guild '+guildId:' globall
 const client=new Client({intents:[GatewayIntentBits.Guilds]});
 
 const TITLES={
- pay:'💸 Payment prepared',status:'🔎 Order status',track:'🔎 Tracking order',
+ pay:'💸 Payment prepared','pay-history':'🧾 Payment history','pay-tx':'🧾 Payment updated',status:'🔎 Order status',track:'🔎 Tracking order',
  'template-save':'🗂️ Template saved','template-list':'🗂️ Your templates',
  'template-show':'🗂️ Template','template-use':'🗂️ Template simulation',
  'template-delete':'🗂️ Template deleted','alerts-set':'🔔 Alerts set',
@@ -51,7 +51,9 @@ const TITLES={
 // per-user isolation are identical however the user navigates.
 async function runCommand(command,userId,opt={}){
   switch(command){
-    case 'pay': return handlePay(opt);
+    case 'pay': return handlePay(store,userId,opt);
+    case 'pay-history': return handlePayHistory(store,userId);
+    case 'pay-tx': return handlePayAttachTx(store,userId,opt);
     case 'privacy': return handlePrivacy();
     case 'wallet': return handleWallet();
     case 'wallet-generate': return handleWalletGenerate(store,userId,opt);

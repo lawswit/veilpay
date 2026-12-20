@@ -55,6 +55,30 @@
         ]
       },
       {
+        "name": "pay-history",
+        "description": "Your payment history with BscScan links",
+        "type": 1
+      },
+      {
+        "name": "pay-tx",
+        "description": "Attach a tx hash to a prepared payment",
+        "type": 1,
+        "options": [
+          {
+            "name": "number",
+            "description": "Payment number from pay-history",
+            "type": 4,
+            "required": true
+          },
+          {
+            "name": "tx",
+            "description": "Deposit tx hash",
+            "type": 3,
+            "required": true
+          }
+        ]
+      },
+      {
         "name": "status",
         "description": "Check a private send order or deposit tx",
         "type": 1,

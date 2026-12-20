@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createStore} from '../bot/store.js';
 import {
-  commands,handlePay,handleTrack,handleStatus,handleTemplateSave,
+  commands,handlePay,handlePayHistory,handlePayAttachTx,handleTrack,handleStatus,handleTemplateSave,
   handleTemplateList,handleTemplateShow,handleTemplateUse,
   handleTemplateDelete,handleAlertsSet,handleAlertsTest,
   handleAlertsStatus,handleAlertsOff
@@ -41,13 +41,28 @@ test('command tree has status, template, and alerts subcommands',()=>{
   for(const s of ['wallet-balance','wallet-list','wallet-receive','wallet-history','gas','price']) assert.ok(subs.includes(s),s);
 });
 
-test('pay prepares a validated batch',()=>{
+test('pay prepares a validated batch + history tx attach',async()=>{
   const r=handlePay({recipient:A,amount:10,agent:'Research Agent',token:'BNB'});
   assert.equal(r.ok,true);assert.equal(r.total,10);assert.equal(r.token,'BNB');
   assert.match(r.message,/10 BNB/);
   assert.equal(handlePay({recipient:A,amount:10,token:'usdt'}).token,'USDT');
   assert.equal(handlePay({recipient:A,amount:10,token:'BTC'}).ok,false);
   assert.equal(handlePay({recipient:'nope',amount:10}).ok,false);
+  // History: prepared -> attach tx -> completed with clickable BscScan.
+  const store=createStore(null);
+  const prep=handlePay(store,'u-pay',{recipient:A,amount:5,agent:'Research Agent',token:'USDT'});
+  assert.equal(prep.number,1);assert.match(prep.message,/Add tx hash/);
+  assert.match(handlePayHistory(store,'u-pay').message,/#1 .*5 USDT.*prepared.*no tx yet/);
+  const hash='0x'+'ab'.repeat(32);
+  const fetchFn=async()=>({ok:true,json:async()=>({result:{status:'0x1',blockNumber:'0x10',gasUsed:'0x5208'}})});
+  const done=await handlePayAttachTx(store,'u-pay',{number:'1',tx:hash},fetchFn);
+  assert.equal(done.ok,true);assert.match(done.message,/completed/);
+  assert.match(done.message,new RegExp('\\[View on BscScan\\]\\(https://bscscan\\.com/tx/'+hash+'\\)'));
+  assert.match(handlePayHistory(store,'u-pay').message,/completed.*View on BscScan/);
+  assert.equal((await handlePayAttachTx(store,'u-pay',{number:'9',tx:hash},fetchFn)).ok,false);
+  assert.equal((await handlePayAttachTx(store,'u-pay',{number:'1',tx:'bad'},fetchFn)).ok,false);
+  assert.deepEqual(labelsOf(sectionMenu('pay')),
+    ['New payment','History','Add tx hash','Open Veilpay ↗','⬅ Back to menu']);
 });
 
 test('template save/list/show/use/delete, isolated per user',()=>{

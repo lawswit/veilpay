@@ -25,6 +25,7 @@ export function createStore(file){
     if(!u.wallets)u.wallets=u.wallet?[u.wallet]:[];
     if(u.activeWallet===undefined)u.activeWallet=0;
     if(!u.history)u.history=[];
+    if(!u.payments)u.payments=[];
     if(!u.schedules)u.schedules=[];
     if(!u.settings)u.settings={whitelist:[],dailyLimit:null};
     return u;
@@ -55,6 +56,9 @@ export function createStore(file){
     listWallets(id){return user(id).wallets;},
     setActiveWallet(id,index){const u=user(id);if(!u.wallets[index])return false;u.activeWallet=index;save();return true;},
     addHistory(id,item){const u=user(id);u.history.unshift(item);u.history=u.history.slice(0,50);save();},
+    addPayment(id,item){const u=user(id);u.payments.unshift(item);u.payments=u.payments.slice(0,50);save();return u.payments.length;},
+    listPayments(id){return user(id).payments;},
+    updatePayment(id,index,patch){const u=user(id);const p=u.payments[index];if(!p)return null;Object.assign(p,patch);save();return p;},
     listHistory(id){return user(id).history;},
     getSettings(id){return user(id).settings;},
     setSettings(id,settings){user(id).settings=settings;save();},

@@ -36,7 +36,7 @@ export function formatOrder(order){
     `Status: ${order.status}`,
     order.token?`Token: ${order.token}`:null,
     order.amount?`Amount: ${order.amount}`:null,
-    order.txHash?`Deposit tx: https://bscscan.com/tx/${order.txHash}`:null,
+    order.txHash?`Deposit tx: [${order.txHash.slice(0,10)}…](https://bscscan.com/tx/${order.txHash})`:null,
     order.blockNumber?`Block: ${order.blockNumber}`:null,
     'Hinkal private withdrawal status is shown in the Veilpay app after wallet authorization.'
   ].filter(Boolean);
