@@ -391,8 +391,10 @@ $('prepare').onclick=async()=>{
    const amountWei=BigInt(Math.round(total*1e6))*10n**12n;
    const approveData='0x095ea7b3'+order.approvalAddress.slice(2).padStart(64,'0')
     +amountWei.toString(16).padStart(64,'0');
-   await provider.request({method:'eth_sendTransaction',
+   const approveHash=await provider.request({method:'eth_sendTransaction',
     params:[{from:account,to:token,data:approveData}]});
+   $('status').innerHTML='Approval tx: <a href="https://bscscan.com/tx/'+approveHash+'" target="_blank" rel="noopener">'+approveHash+'</a>';
+   toast('Approval submitted '+approveHash.slice(0,10)+'…','ok');
   }
   $('status').textContent='Confirm the private deposit in your wallet...';
   toast('Confirm deposit transaction');
@@ -401,7 +403,7 @@ $('prepare').onclick=async()=>{
    from:account,to:tx.to,data:tx.data,
    value:tx.value?('0x'+BigInt(tx.value).toString(16)):undefined,
    gas:tx.gasLimit?('0x'+BigInt(tx.gasLimit).toString(16)):undefined}]});
-  $('status').textContent='Private send submitted. Order '+(order.orderId||'')+' · Tx '+txHash;
+  $('status').innerHTML='Private send submitted. Order '+(order.orderId||'')+' · Tx <a href="https://bscscan.com/tx/'+txHash+'" target="_blank" rel="noopener">'+txHash+'</a>';
   toast('Private send submitted','ok');
   const hist=JSON.parse(localStorage.getItem('veilpayOrders')||'[]');
   hist.push({time:new Date().toISOString(),orderId:order.orderId||txHash,total,status:'submitted '+txHash});
