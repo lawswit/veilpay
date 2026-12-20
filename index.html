@@ -72,6 +72,7 @@ animation:toastIn .35s cubic-bezier(.34,1.56,.64,1)}
 <p id="signStatus" class="muted"></p>
 <p class="row"><button id="prepare">➤ Prepare private send</button><span id="status" class="muted"></span></p>
 <p id="prepareReason" class="muted" style="color:#e8b10e"></p>
+<p id="usdValue" class="muted"></p>
 </section>
 <aside>
 <section class="card reveal"><h3>Batch total</h3><div class="stat" id="total">0</div><p class="muted" id="budget"></p></section>
@@ -221,10 +222,17 @@ function update(){
  $('errors').textContent=[...errors,percentageReport(recipients).message].join(' · ');
  $('total').textContent=batchTotal(recipients).toLocaleString();
  const g=budgetGuard(recipients,Number($('cap').value||0));
+ const totalNow=batchTotal(recipients);
+ const tokenNow=$('token')?$('token').value:'';
+ const isBnb=tokenNow==='native'||tokenNow.toLowerCase().includes('bb4cdb');
+ const usd=isBnb?totalNow*(window.bnbUsd||0):totalNow;
+ if($('usdValue'))$('usdValue').textContent=window.bnbUsd||!isBnb?
+  'Batch value: $'+usd.toFixed(4)+(isBnb?' (BNB $'+Number(window.bnbUsd).toLocaleString()+')':'')+' · Minimum $0.01':'Fetching BNB price...';
  const reasons=[];
  if(errors.length)reasons.push(errors[0]);
  if(!account)reasons.push('Connect Wallet first');
  if(!g.withinCap)reasons.push('Total exceeds budget cap');
+ if(usd<0.01)reasons.push('Minimum batch is $0.01, current $'+usd.toFixed(4));
  $('prepareReason').textContent=reasons.length?'Prepare unavailable: '+reasons.join(' · '):'Ready to prepare. You will confirm the exact amount before signing.';
  $('prepare').disabled=reasons.length>0;
  $('prepare').style.opacity=reasons.length?'.45':'1';
@@ -272,8 +280,11 @@ $('add').onclick=()=>{recipients.push({name:'Agent',address:'',amount:0,percent:
 $('equal').onclick=()=>{recipients=equalSplit(recipients,Number($('cap').value||0));render();};
 $('cap').addEventListener('input',()=>{recipients=applyPercentages(recipients,Number($('cap').value||0));render();});
 let account=null;
+fetch('https://api.coingecko.com/api/v3/simple/price?ids=binancecoin&vs_currencies=usd')
+ .then(r=>r.json()).then(j=>{window.bnbUsd=j.binancecoin.usd;update();})
+ .catch(()=>{window.bnbUsd=0;});
 document.querySelectorAll('.tokenBtn').forEach(b=>{const paint=()=>{document.querySelectorAll('.tokenBtn').forEach(x=>x.style.borderColor=x.dataset.token===$('token').value?'var(--amber)':'var(--line)');};
- b.onclick=()=>{$('token').value=b.dataset.token;paint();toast('Token selected: '+b.textContent.trim());};paint();});
+ b.onclick=()=>{$('token').value=b.dataset.token;paint();update();toast('Token selected: '+b.textContent.trim());};paint();});
 $('connect').title='Connect an injected wallet on BNB Chain';
 const TOKENS=[['BNB','native',18,1839],['USDT','0x55d398326f99059fF775485246999027B3197955',18,825],
 ['USDC','0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d',18,3408],
