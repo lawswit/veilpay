@@ -375,32 +375,37 @@ $('prepare').onclick=async()=>{
  if(!account){$('status').textContent='Connect your wallet first, then prepare again.';$('connect').click();return;}
  const total=batchTotal(recipients);
  const token=$('token').value;
- if(!$('prepare').dataset.confirmed){
-  $('prepare').dataset.confirmed='1';
-  $('prepare').textContent='Confirm private send '+total+' to '+recipients.length+' recipient(s)';
-  $('prepareReason').textContent='Click Confirm again to sign the Hinkal session. No funds move until you sign the deposit.';
-  toast('Review amount, then click Confirm');
-  setTimeout(()=>{delete $('prepare').dataset.confirmed;
-   $('prepare').textContent='➤ Prepare private send';update();},15000);
-  return;
- }
- delete $('prepare').dataset.confirmed;
- $('prepare').textContent='➤ Prepare private send';
  try{
-  $('status').textContent='Step 1 of 3: authorizing Hinkal session in your wallet...';
+  $('status').textContent='Authorizing Hinkal session...';toast('Sign the Hinkal session in your wallet');
   const signMessage=async message=>{
    const hex='0x'+[...new TextEncoder().encode(message)].map(b=>b.toString(16).padStart(2,'0')).join('');
    return ethereum.request({method:'personal_sign',params:[hex,account]});};
   const session=await createSession(fetch,account,signMessage);
-  $('status').textContent='Step 2 of 3: preparing private send order...';
+  $('status').textContent='Preparing private order...';
   const body=buildPrivateSendBody({sessionId:session.sessionId,nonce:crypto.randomUUID(),
    tokenAddress:token,recipients});
   body.timestamp=Date.now();const order=await preparePrivateSend(fetch,body,await hinkalSign(session,'POST /private-send',JSON.stringify(body)));
-  $('status').textContent='Step 3 of 3: order prepared '+(order.orderId||'')+'. Review the deposit in your wallet to broadcast.';
+  const provider=window.ethereum||wcProvider;
+  if(order.approvalAddress&&token!=='native'){
+   $('status').textContent='Approve token spend in your wallet...';toast('Approve USDT spend');
+   const amountWei=BigInt(Math.round(total*1e6))*10n**12n;
+   const approveData='0x095ea7b3'+order.approvalAddress.slice(2).padStart(64,'0')
+    +amountWei.toString(16).padStart(64,'0');
+   await provider.request({method:'eth_sendTransaction',
+    params:[{from:account,to:token,data:approveData}]});
+  }
+  $('status').textContent='Confirm the private deposit in your wallet...';
+  toast('Confirm deposit transaction');
+  const tx=order.txData||{};
+  const txHash=await provider.request({method:'eth_sendTransaction',params:[{
+   from:account,to:tx.to,data:tx.data,
+   value:tx.value?('0x'+BigInt(tx.value).toString(16)):undefined,
+   gas:tx.gasLimit?('0x'+BigInt(tx.gasLimit).toString(16)):undefined}]});
+  $('status').textContent='Private send submitted. Order '+(order.orderId||'')+' · Tx '+txHash;
+  toast('Private send submitted','ok');
   const hist=JSON.parse(localStorage.getItem('veilpayOrders')||'[]');
-  hist.push({time:new Date().toISOString(),orderId:order.orderId||'prepared',total,status:'prepared'});
+  hist.push({time:new Date().toISOString(),orderId:order.orderId||txHash,total,status:'submitted '+txHash});
   localStorage.setItem('veilpayOrders',JSON.stringify(hist));renderHistory();
-  if(order.serializedTx){$('status').textContent+=' Deposit transaction is ready for wallet broadcast.';}
  }catch(e){
   toast('Hinkal step stopped, no funds moved','err');$('status').textContent='Hinkal step stopped: '+e.message+'. Batch is intact, no funds moved. Check wallet network is BNB Chain and try again.';
  }
